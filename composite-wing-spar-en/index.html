@@ -1,0 +1,2060 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Composite Wing Spar Design Demonstrator</title>
+<style>
+:root{color:#20384a;background:#f2f6fa;font:16px/1.6 system-ui,Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:24px}
+header,section{background:#fff;border:1px solid #d5e3ed;border-radius:13px;padding:clamp(14px,3vw,30px);margin:0 0 16px}
+header{background:#e8f2f8;border-left:5px solid #216e89}h1,h2,h3,h4{line-height:1.25;color:#194a63}
+h1{margin:0;font-size:clamp(1.7rem,4vw,2.4rem)}h2{margin-top:0}h3{margin-top:1.5rem}
+p{margin:.6rem 0 1rem}a{color:#1b5f83}nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+button{border:0;border-radius:8px;padding:9px 14px;color:white;background:#216e89;font:inherit;cursor:pointer}
+button.secondary{background:#e4eff5;color:#194a63}button:disabled{opacity:.65;cursor:wait}
+fieldset{border:1px solid #ccdee9;border-radius:8px;margin:0 0 15px;padding:10px 15px 16px}legend{font-weight:700;color:#194a63}
+.fields,.figures,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr));gap:12px}
+label{display:flex;flex-direction:column;justify-content:space-between;gap:4px;font-size:.95rem}
+input,select{width:100%;min-width:0;border:1px solid #9fb6c5;border-radius:6px;padding:7px;font:inherit;color:inherit;background:white}
+.scroll{overflow:auto;margin:10px 0 16px}table{border-collapse:collapse;width:100%;font-size:.94rem}
+td,th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #d5e3ed}th{background:#edf5fa}
+details{padding:12px 15px;margin:12px 0;background:#edf5fa;border-radius:8px}summary{font-weight:700;cursor:pointer}
+.eq{background:#f2f7fb;padding:8px 12px;border-radius:6px;font-family:Georgia,serif;overflow:auto}
+.metrics div{background:#edf5fa;border-radius:8px;padding:10px 14px}.metrics strong{display:block;color:#194a63;font-size:1.4rem}
+figure{margin:0;border:1px solid #d5e3ed;padding:8px;border-radius:8px}
+figcaption{font-weight:600}svg{width:100%;height:auto}svg text{font:14px system-ui;fill:#20384a}
+#results:empty{display:none}.tools{display:flex;flex-wrap:wrap;gap:10px}
+.eq math{font-size:1.13rem}.eq{overflow-x:auto} #spar3d text{paint-order:stroke;stroke:white;stroke-width:3px;stroke-linejoin:round} code{overflow-wrap:anywhere}
+.sw-part+.sw-part{border-top:1px solid #c9dce6;margin-top:18px;padding-top:10px}#solidworks .sequence{overflow-wrap:anywhere}#sw-diagram svg{display:block;width:100%;height:auto}
+.step-nav{gap:6px;padding-top:12px;border-top:1px solid #c9dce6}
+.step-nav a,.step-controls a{padding:8px 12px;border-radius:7px;text-decoration:none;background:#fff;color:#194a63}
+.step-nav a:hover,.step-controls a:hover{background:#dcebf4}
+.step-nav a[aria-current="step"]{background:#194a63;color:#fff}
+.step-controls{align-items:center;justify-content:space-between;margin:0 0 16px}
+.step-controls a{border:1px solid #b6cddd}
+.step-controls a[data-next]{margin-left:auto;background:#194a63;color:#fff}
+.step-controls[hidden],main>section[hidden]{display:none}
+.contour-control{margin:16px 0;padding:14px;background:#edf5fa;border-radius:8px}
+.contour-control .figures{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.contour-control figure{background:white}
+.contour-control output{display:block;margin:8px 0 12px;font-variant-numeric:tabular-nums}
+.contour-control label{font-weight:600}
+</style>
+<main>
+<header><h1>Composite Wing Spar Design Demonstrator</h1>
+<p>Lift loading, bending and torsion of an open channel, ply strength and local buckling between ribs.</p>
+<nav class="step-nav" aria-label="Demonstrator steps">
+<a href="#scheme">1. Model</a><a href="#method">2. Method</a><a href="#data">3. Inputs</a>
+<a href="#results">4. Results</a><a href="#viz">5. Section and stresses</a>
+<a href="#fe">6. Abaqus</a><a href="#solidworks">7. SOLIDWORKS</a><a href="#examples">8. Comparisons</a>
+</nav></header>
+
+<section id="scheme"><h2>1. Structural model</h2>
+<p>The model represents a constant-section cantilever wing with one open C-section spar. Both flanges have the same width, a free edge and the same layup. The web layup is selected separately. Strength and local buckling are checked for each flange and the web. Positive lift puts the upper flange in compression. Enter negative lift to investigate the reverse load case.</p>
+<figure style="max-width:530px"><figcaption>Channel cross-section and shear centre</figcaption>
+<svg viewBox="0 0 480 245" role="img" aria-label="Open C-section with flanges extending to the right and the shear centre to the left of the web">
+<path d="M360 44H220V190H360" fill="none" stroke="#216e89" stroke-width="8"/>
+<path d="M68 117H413M220 209V22" stroke="#7999a9" stroke-dasharray="4 5" fill="none"/>
+<circle cx="133" cy="117" r="6" fill="#216e89"/><text x="53" y="146">Shear centre</text>
+<text x="245" y="34">Upper flange</text><text x="245" y="215">Lower flange</text><text x="245" y="98">Web</text>
+<text x="405" y="107">+y</text><text x="226" y="20">+z</text><text x="226" y="136">y = 0</text></svg></figure>
+<p>Axis <i>x</i> runs from the root to the tip, <i>y</i> from the web towards the free flange edges, and <i>z</i> upwards. The local <i>s</i> coordinate follows the contour from the upper free edge, down the web and towards the lower free edge. Ply angles are measured from <i>x</i> towards the local +<i>s</i> direction. The thickness coordinate <i>n</i> follows <i>x</i> × <i>s</i>. Fibres in a 0° ply run along the spar.</p>
+<p>This teaching model covers one load case. Wing analysis also requires inertia loads, joints, free-edge effects, cross-sectional distortion, global lateral-torsional buckling and load transfer into the skin. Stresses caused by restrained warping at the root and ribs require a thin-walled beam or shell model. If the skin closes the section, analyse its torsion as a closed box.</p></section>
+
+<section id="viz"><h2>5. Spar section and stresses</h2>
+<p>Move the section along the wing. Green marks the loaded region from the section to the tip. The brown line marks the section. Dashed lines show the bending lever arm of the selected strip and its transverse offset from the shear centre. The arrows illustrate the direction and relative distribution of lift. The view is schematic.</p>
+<div class="fields"><label>Section x, % of semi-span <input id="cut" type="range" min="0" max="100" value="25"></label><label>Rotation <input id="yaw" type="range" min="-180" max="180" value="-25"></label><label>Tilt <input id="tilt" type="range" min="-70" max="70" value="31"></label></div>
+<figure><svg id="spar3d" viewBox="0 0 740 430" role="img" aria-label="Rotatable C-section spar with a selected section and distributed lift">
+<defs>
+<marker id="loadOn" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#206e56"/>
+</marker>
+<marker id="loadOff" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#9aaab4"/>
+</marker>
+</defs>
+<polygon points="167.6,234.2 276.4,208.1 261.2,191.4 152.5,217.5" fill="#bdcbd3" fill-opacity=".68" stroke="#3e677b" stroke-width="1"/>
+<polygon points="152.5,217.5 261.2,191.4 261.2,290.8 152.5,317.0" fill="#bdcbd3" fill-opacity=".68" stroke="#3e677b" stroke-width="1"/>
+<polygon points="152.5,317.0 261.2,290.8 276.4,307.5 167.6,333.7" fill="#bdcbd3" fill-opacity=".68" stroke="#3e677b" stroke-width="1"/>
+<polygon points="276.4,208.1 602.6,129.8 587.5,113.0 261.2,191.4" fill="#83c2a9" fill-opacity=".68" stroke="#3e677b" stroke-width="1"/>
+<polygon points="261.2,191.4 587.5,113.0 587.5,212.5 261.2,290.8" fill="#83c2a9" fill-opacity=".68" stroke="#3e677b" stroke-width="1"/>
+<polygon points="261.2,290.8 587.5,212.5 602.6,229.2 276.4,307.5" fill="#83c2a9" fill-opacity=".68" stroke="#3e677b" stroke-width="1"/>
+<polyline points="276.4,208.1 261.2,191.4 261.2,290.8 276.4,307.5" fill="none" stroke="#973a12" stroke-width="3"/>
+<line x1="162.76219602746812" y1="261.02983982725266" x2="162.76219602746812" y2="189.47159818228158" stroke="#9aaab4" stroke-width="2" marker-end="url(#loadOff)"/>
+<line x1="196.22586816420602" y1="252.73315835630385" x2="196.22586816420602" y2="181.43475525494262" stroke="#9aaab4" stroke-width="2" marker-end="url(#loadOff)"/>
+<line x1="229.6895403009438" y1="244.17192085015324" x2="229.6895403009438" y2="173.39791232760365" stroke="#9aaab4" stroke-width="2" marker-end="url(#loadOff)"/>
+<line x1="263.15321243768165" y1="235.33625066162014" x2="263.15321243768165" y2="165.36106940026474" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="296.6168845744195" y1="226.21012774237852" x2="296.6168845744195" y2="157.32422647292577" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="330.0805567111573" y1="216.76961586277977" x2="330.0805567111573" y2="149.2873835455868" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="363.54422884789517" y1="206.9797892341301" x2="363.54422884789517" y2="141.25054061824784" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="397.007900984633" y1="196.78927747087783" x2="397.007900984633" y2="133.21369769090893" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="430.47157312137085" y1="186.11996585087894" x2="430.47157312137085" y2="125.17685476356995" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="463.9352452581087" y1="174.84550805513328" x2="463.9352452581087" y2="117.14001183623101" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="497.39891739484653" y1="162.73904075328616" x2="497.39891739484653" y2="109.10316890889207" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="530.8625895315844" y1="149.30859551016874" x2="530.8625895315844" y2="101.0663259815531" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="564.3262616683222" y1="132.88705395597995" x2="564.3262616683222" y2="93.02948305421414" stroke="#206e56" stroke-width="2" marker-end="url(#loadOn)"/>
+<line x1="254.1820633126093" y1="316.84322513940594" x2="456.46996137918956" y2="268.26050964364197" stroke="#973a12" stroke-width="2" stroke-dasharray="5 4"/>
+<line x1="456.46996137918956" y1="184.73812786322816" x2="457.07519247007747" y2="185.40660724690366" stroke="#973a12" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="117.486131111204" y="345.9551824684257">Root</text>
+<text x="592.513868888796" y="241.47622441301934">Tip L</text>
+<text x="243.24306555560202" y="176.40403607312908">Section x</text>
+<text x="345.3260123458994" y="312.55186739152396">ξ − x</text>
+<text x="468.5309636221823" y="138.82132057736513">Strip ξ</text>
+</svg></figure>
+<p id="cutValues" role="status" aria-live="polite">x = 450 mm · V = 2,055.1 N · M = 1,155.56 N·m · T = 4.11 N·m · e = 2.00 mm</p><h3>Analytical stresses at the selected section</h3><label>Ply number from the −n surface <input type="number" id="viewPly" min="1" step="1" value="1" style="max-width:9rem"></label><p>The maps show the <strong>y–z cross-section</strong>, with <strong>+y</strong> to the right and <strong>+z</strong> upwards. Axis <strong>+x</strong> is normal to the drawing and points from the root to the tip. The local ply axes <strong>1 and 2</strong> lie in the <strong>plane of each flange or web</strong>. Axis 1 runs along the fibres and axis 2 is perpendicular to the fibres in the ply plane.</p>
+<div class="contour-control">
+<h3>Position along the cross-section contour</h3>
+<p>The first slider selects the section <i>x</i> along the spar. Use this slider to choose a point <i>s</i> on that section. The distance is measured along the shell midsurface from the upper flange's free edge. The circle marks the same point on the diagrams and stress maps.</p>
+<label for="contourPosition">Distance along the contour, <i>s</i></label>
+<input id="contourPosition" type="range" min="0" max="1000" step="1" value="0" disabled>
+<output id="contourValues" for="contourPosition cut" aria-live="polite"></output>
+<p id="contourStress"></p>
+<div class="figures">
+<figure><figcaption>C-shaped cross-section</figcaption><svg id="contourShape" viewBox="0 0 320 214" role="img" aria-label="C-shaped contour with arrows showing the positive s direction"></svg></figure>
+<figure><figcaption>Unfolded contour</figcaption><svg id="contourAxis" viewBox="0 0 380 155" role="img" aria-label="Unfolded s axis showing the flange and web boundaries"></svg></figure>
+</div>
+<p>Moving along the contour, the boundaries occur at <strong>0</strong>, <strong><i>b</i></strong>, <strong><i>b</i> + <i>h</i></strong> and <strong>2<i>b</i> + <i>h</i></strong>. Here <i>b</i> is the flange width and <i>h</i> is the web height. The local coordinate <i>u</i> starts at 0 and ends at 1 on each flange and the web.</p>
+</div>
+<details open><summary>How are directions 1 and 2 defined?</summary>
+<p>The angle θ is measured from +x towards +s. Positive s follows the C-shaped contour. At θ = 0°, axes 1 and 2 align with x and s. At θ = +45°, axis 1 lies between +x and +s, and axis 2 between −x and +s. At θ = −45°, axis 1 lies between +x and −s, and axis 2 between +x and +s.</p>
+<div class="scroll"><table><thead><tr><th>Component</th><th>+s direction in this view</th><th>+1 and +2 for a 0° ply</th></tr></thead><tbody>
+<tr><td>Upper flange</td><td>← towards the web (−y)</td><td>+1 = +x, +2 = −y</td></tr>
+<tr><td>Web</td><td>↓ downwards (−z)</td><td>+1 = +x, +2 = −z</td></tr>
+<tr><td>Lower flange</td><td>→ towards the free edge (+y)</td><td>+1 = +x, +2 = +y</td></tr>
+</tbody></table></div></details>
+<p><strong>Colour scale.</strong> In the σ₁ and σ₂ plots, <span style="color:#9c2525;font-weight:bold">red indicates compression (−)</span> and <span style="color:#33339b;font-weight:bold">blue indicates tension (+)</span>. In the τ₁₂ plot, red indicates negative shear stress and blue indicates positive shear stress. Each map gives the limits of its scale. Grey marks locations where the selected ply is absent.</p>
+<p>Under positive lift, <strong>bending compresses the upper flange along x and puts the lower flange in tension</strong>. For an off-axis ply, σ₁ is the stress along the fibres and reflects the combined bending and shear stress state.</p><figure><svg id="sectionStress" viewBox="0 0 750 250" role="img" aria-label="Analytical ply stresses at the selected cross-section">
+<text x="60" y="26">σ₁ (MPa)</text>
+<path d="M103.20987654320987,55L101.04938271604938,55" stroke="rgb(205,209,209)" stroke-width="7">
+<title>σ₁ = −2.925 MPa</title>
+</path>
+<path d="M101.04938271604938,55L98.88888888888889,55" stroke="rgb(205,206,206)" stroke-width="7">
+<title>σ₁ = −3.270 MPa</title>
+</path>
+<path d="M98.88888888888889,55L96.72839506172839,55" stroke="rgb(205,203,203)" stroke-width="7">
+<title>σ₁ = −3.614 MPa</title>
+</path>
+<path d="M96.72839506172839,55L94.5679012345679,55" stroke="rgb(205,199,199)" stroke-width="7">
+<title>σ₁ = −3.959 MPa</title>
+</path>
+<path d="M94.5679012345679,55L92.4074074074074,55" stroke="rgb(205,196,196)" stroke-width="7">
+<title>σ₁ = −4.303 MPa</title>
+</path>
+<path d="M92.4074074074074,55L90.24691358024691,55" stroke="rgb(205,193,193)" stroke-width="7">
+<title>σ₁ = −4.648 MPa</title>
+</path>
+<path d="M90.24691358024691,55L88.08641975308642,55" stroke="rgb(205,189,189)" stroke-width="7">
+<title>σ₁ = −4.992 MPa</title>
+</path>
+<path d="M88.08641975308642,55L85.92592592592592,55" stroke="rgb(205,186,186)" stroke-width="7">
+<title>σ₁ = −5.337 MPa</title>
+</path>
+<path d="M85.92592592592592,55L83.76543209876543,55" stroke="rgb(205,182,182)" stroke-width="7">
+<title>σ₁ = −5.682 MPa</title>
+</path>
+<path d="M83.76543209876543,55L81.60493827160494,55" stroke="rgb(205,179,179)" stroke-width="7">
+<title>σ₁ = −6.026 MPa</title>
+</path>
+<path d="M81.60493827160494,55L79.44444444444444,55" stroke="rgb(205,176,176)" stroke-width="7">
+<title>σ₁ = −6.371 MPa</title>
+</path>
+<path d="M79.44444444444444,55L77.28395061728395,55" stroke="rgb(205,172,172)" stroke-width="7">
+<title>σ₁ = −6.715 MPa</title>
+</path>
+<path d="M77.28395061728395,55L75.12345679012346,55" stroke="rgb(205,169,169)" stroke-width="7">
+<title>σ₁ = −7.060 MPa</title>
+</path>
+<path d="M75.12345679012346,55L72.96296296296296,55" stroke="rgb(205,166,166)" stroke-width="7">
+<title>σ₁ = −7.404 MPa</title>
+</path>
+<path d="M72.96296296296296,55L70.80246913580247,55" stroke="rgb(205,162,162)" stroke-width="7">
+<title>σ₁ = −7.749 MPa</title>
+</path>
+<path d="M70.80246913580247,55L68.64197530864197,55" stroke="rgb(205,159,159)" stroke-width="7">
+<title>σ₁ = −8.094 MPa</title>
+</path>
+<path d="M68.64197530864197,55L66.48148148148148,55" stroke="rgb(205,155,155)" stroke-width="7">
+<title>σ₁ = −8.438 MPa</title>
+</path>
+<path d="M66.48148148148148,55L64.32098765432099,55" stroke="rgb(205,152,152)" stroke-width="7">
+<title>σ₁ = −8.783 MPa</title>
+</path>
+<path d="M64.32098765432099,55L62.160493827160494,55" stroke="rgb(205,149,149)" stroke-width="7">
+<title>σ₁ = −9.127 MPa</title>
+</path>
+<path d="M62.160493827160494,55L60,55" stroke="rgb(205,145,145)" stroke-width="7">
+<title>σ₁ = −9.472 MPa</title>
+</path>
+<path d="M60,55L60,62" stroke="rgb(205,93,93)" stroke-width="7">
+<title>σ₁ = −14.798 MPa</title>
+</path>
+<path d="M60,62L60,69" stroke="rgb(205,98,98)" stroke-width="7">
+<title>σ₁ = −14.274 MPa</title>
+</path>
+<path d="M60,69L60,76" stroke="rgb(205,104,104)" stroke-width="7">
+<title>σ₁ = −13.729 MPa</title>
+</path>
+<path d="M60,76L60,83" stroke="rgb(205,109,109)" stroke-width="7">
+<title>σ₁ = −13.161 MPa</title>
+</path>
+<path d="M60,83L60,90" stroke="rgb(205,115,115)" stroke-width="7">
+<title>σ₁ = −12.572 MPa</title>
+</path>
+<path d="M60,90L60,97" stroke="rgb(205,121,121)" stroke-width="7">
+<title>σ₁ = −11.960 MPa</title>
+</path>
+<path d="M60,97L60,104" stroke="rgb(205,127,127)" stroke-width="7">
+<title>σ₁ = −11.327 MPa</title>
+</path>
+<path d="M60,104L60,111" stroke="rgb(205,134,134)" stroke-width="7">
+<title>σ₁ = −10.671 MPa</title>
+</path>
+<path d="M60,111L60,118" stroke="rgb(205,140,140)" stroke-width="7">
+<title>σ₁ = −9.994 MPa</title>
+</path>
+<path d="M60,118L60,125" stroke="rgb(205,147,147)" stroke-width="7">
+<title>σ₁ = −9.294 MPa</title>
+</path>
+<path d="M60,125L60,132" stroke="rgb(205,154,154)" stroke-width="7">
+<title>σ₁ = −8.573 MPa</title>
+</path>
+<path d="M60,132L60,139" stroke="rgb(205,161,161)" stroke-width="7">
+<title>σ₁ = −7.829 MPa</title>
+</path>
+<path d="M60,139L60,146" stroke="rgb(205,169,169)" stroke-width="7">
+<title>σ₁ = −7.063 MPa</title>
+</path>
+<path d="M60,146L60,153" stroke="rgb(205,177,177)" stroke-width="7">
+<title>σ₁ = −6.276 MPa</title>
+</path>
+<path d="M60,153L60,160" stroke="rgb(205,185,185)" stroke-width="7">
+<title>σ₁ = −5.466 MPa</title>
+</path>
+<path d="M60,160L60,167" stroke="rgb(205,193,193)" stroke-width="7">
+<title>σ₁ = −4.634 MPa</title>
+</path>
+<path d="M60,167L60,174" stroke="rgb(205,201,201)" stroke-width="7">
+<title>σ₁ = −3.781 MPa</title>
+</path>
+<path d="M60,174L60,181" stroke="rgb(205,210,210)" stroke-width="7">
+<title>σ₁ = −2.905 MPa</title>
+</path>
+<path d="M60,181L60,188" stroke="rgb(205,218,218)" stroke-width="7">
+<title>σ₁ = −2.007 MPa</title>
+</path>
+<path d="M60,188L60,195" stroke="rgb(205,227,227)" stroke-width="7">
+<title>σ₁ = −1.087 MPa</title>
+</path>
+<path d="M60,195L62.160493827160494,195" stroke="rgb(120,120,210)" stroke-width="7">
+<title>σ₁ = 12.066 MPa</title>
+</path>
+<path d="M62.160493827160494,195L64.32098765432099,195" stroke="rgb(117,117,210)" stroke-width="7">
+<title>σ₁ = 12.411 MPa</title>
+</path>
+<path d="M64.32098765432099,195L66.48148148148148,195" stroke="rgb(113,113,210)" stroke-width="7">
+<title>σ₁ = 12.755 MPa</title>
+</path>
+<path d="M66.48148148148148,195L68.64197530864197,195" stroke="rgb(110,110,210)" stroke-width="7">
+<title>σ₁ = 13.100 MPa</title>
+</path>
+<path d="M68.64197530864197,195L70.80246913580247,195" stroke="rgb(107,107,210)" stroke-width="7">
+<title>σ₁ = 13.444 MPa</title>
+</path>
+<path d="M70.80246913580247,195L72.96296296296296,195" stroke="rgb(103,103,210)" stroke-width="7">
+<title>σ₁ = 13.789 MPa</title>
+</path>
+<path d="M72.96296296296296,195L75.12345679012346,195" stroke="rgb(100,100,210)" stroke-width="7">
+<title>σ₁ = 14.134 MPa</title>
+</path>
+<path d="M75.12345679012346,195L77.28395061728395,195" stroke="rgb(96,96,210)" stroke-width="7">
+<title>σ₁ = 14.478 MPa</title>
+</path>
+<path d="M77.28395061728395,195L79.44444444444444,195" stroke="rgb(93,93,210)" stroke-width="7">
+<title>σ₁ = 14.823 MPa</title>
+</path>
+<path d="M79.44444444444444,195L81.60493827160494,195" stroke="rgb(90,90,210)" stroke-width="7">
+<title>σ₁ = 15.167 MPa</title>
+</path>
+<path d="M81.60493827160494,195L83.76543209876543,195" stroke="rgb(86,86,210)" stroke-width="7">
+<title>σ₁ = 15.512 MPa</title>
+</path>
+<path d="M83.76543209876543,195L85.92592592592592,195" stroke="rgb(83,83,210)" stroke-width="7">
+<title>σ₁ = 15.856 MPa</title>
+</path>
+<path d="M85.92592592592592,195L88.08641975308642,195" stroke="rgb(80,80,210)" stroke-width="7">
+<title>σ₁ = 16.201 MPa</title>
+</path>
+<path d="M88.08641975308642,195L90.24691358024691,195" stroke="rgb(76,76,210)" stroke-width="7">
+<title>σ₁ = 16.546 MPa</title>
+</path>
+<path d="M90.24691358024691,195L92.4074074074074,195" stroke="rgb(73,73,210)" stroke-width="7">
+<title>σ₁ = 16.890 MPa</title>
+</path>
+<path d="M92.4074074074074,195L94.5679012345679,195" stroke="rgb(69,69,210)" stroke-width="7">
+<title>σ₁ = 17.235 MPa</title>
+</path>
+<path d="M94.5679012345679,195L96.72839506172839,195" stroke="rgb(66,66,210)" stroke-width="7">
+<title>σ₁ = 17.579 MPa</title>
+</path>
+<path d="M96.72839506172839,195L98.88888888888889,195" stroke="rgb(63,63,210)" stroke-width="7">
+<title>σ₁ = 17.924 MPa</title>
+</path>
+<path d="M98.88888888888889,195L101.04938271604938,195" stroke="rgb(59,59,210)" stroke-width="7">
+<title>σ₁ = 18.268 MPa</title>
+</path>
+<path d="M101.04938271604938,195L103.20987654320987,195" stroke="rgb(56,56,210)" stroke-width="7">
+<title>σ₁ = 18.613 MPa</title>
+</path>
+<line x1="81" x2="114" y1="193" y2="193" stroke="#42677e"/>
+<line x1="81" x2="81" y1="193" y2="160" stroke="#42677e"/>
+<text x="117" y="197">+y</text>
+<text x="82" y="156">+z</text>
+<text x="60" y="225" style="fill:#9c2525">−18.61</text>
+<text x="135" y="225" style="fill:#33339b">+18.61</text>
+<text x="310" y="26">σ₂ (MPa)</text>
+<path d="M353.2098765432099,55L351.04938271604937,55" stroke="rgb(205,56,56)" stroke-width="7">
+<title>σ₂ = −3.569 MPa</title>
+</path>
+<path d="M351.04938271604937,55L348.8888888888889,55" stroke="rgb(205,59,59)" stroke-width="7">
+<title>σ₂ = −3.517 MPa</title>
+</path>
+<path d="M348.8888888888889,55L346.7283950617284,55" stroke="rgb(205,61,61)" stroke-width="7">
+<title>σ₂ = −3.464 MPa</title>
+</path>
+<path d="M346.7283950617284,55L344.5679012345679,55" stroke="rgb(205,64,64)" stroke-width="7">
+<title>σ₂ = −3.412 MPa</title>
+</path>
+<path d="M344.5679012345679,55L342.4074074074074,55" stroke="rgb(205,67,67)" stroke-width="7">
+<title>σ₂ = −3.359 MPa</title>
+</path>
+<path d="M342.4074074074074,55L340.2469135802469,55" stroke="rgb(205,69,69)" stroke-width="7">
+<title>σ₂ = −3.307 MPa</title>
+</path>
+<path d="M340.2469135802469,55L338.08641975308643,55" stroke="rgb(205,72,72)" stroke-width="7">
+<title>σ₂ = −3.254 MPa</title>
+</path>
+<path d="M338.08641975308643,55L335.9259259259259,55" stroke="rgb(205,75,75)" stroke-width="7">
+<title>σ₂ = −3.202 MPa</title>
+</path>
+<path d="M335.9259259259259,55L333.7654320987654,55" stroke="rgb(205,77,77)" stroke-width="7">
+<title>σ₂ = −3.149 MPa</title>
+</path>
+<path d="M333.7654320987654,55L331.60493827160496,55" stroke="rgb(205,80,80)" stroke-width="7">
+<title>σ₂ = −3.097 MPa</title>
+</path>
+<path d="M331.60493827160496,55L329.44444444444446,55" stroke="rgb(205,83,83)" stroke-width="7">
+<title>σ₂ = −3.044 MPa</title>
+</path>
+<path d="M329.44444444444446,55L327.28395061728395,55" stroke="rgb(205,85,85)" stroke-width="7">
+<title>σ₂ = −2.992 MPa</title>
+</path>
+<path d="M327.28395061728395,55L325.12345679012344,55" stroke="rgb(205,88,88)" stroke-width="7">
+<title>σ₂ = −2.939 MPa</title>
+</path>
+<path d="M325.12345679012344,55L322.96296296296293,55" stroke="rgb(205,91,91)" stroke-width="7">
+<title>σ₂ = −2.887 MPa</title>
+</path>
+<path d="M322.96296296296293,55L320.8024691358025,55" stroke="rgb(205,93,93)" stroke-width="7">
+<title>σ₂ = −2.834 MPa</title>
+</path>
+<path d="M320.8024691358025,55L318.641975308642,55" stroke="rgb(205,96,96)" stroke-width="7">
+<title>σ₂ = −2.782 MPa</title>
+</path>
+<path d="M318.641975308642,55L316.48148148148147,55" stroke="rgb(205,99,99)" stroke-width="7">
+<title>σ₂ = −2.729 MPa</title>
+</path>
+<path d="M316.48148148148147,55L314.320987654321,55" stroke="rgb(205,102,102)" stroke-width="7">
+<title>σ₂ = −2.677 MPa</title>
+</path>
+<path d="M314.320987654321,55L312.1604938271605,55" stroke="rgb(205,104,104)" stroke-width="7">
+<title>σ₂ = −2.624 MPa</title>
+</path>
+<path d="M312.1604938271605,55L310,55" stroke="rgb(205,107,107)" stroke-width="7">
+<title>σ₂ = −2.572 MPa</title>
+</path>
+<path d="M310,55L310,62" stroke="rgb(205,223,223)" stroke-width="7">
+<title>σ₂ = −0.301 MPa</title>
+</path>
+<path d="M310,62L310,69" stroke="rgb(205,232,232)" stroke-width="7">
+<title>σ₂ = −0.112 MPa</title>
+</path>
+<path d="M310,69L310,76" stroke="rgb(234,234,210)" stroke-width="7">
+<title>σ₂ = 0.074 MPa</title>
+</path>
+<path d="M310,76L310,83" stroke="rgb(225,225,210)" stroke-width="7">
+<title>σ₂ = 0.256 MPa</title>
+</path>
+<path d="M310,83L310,90" stroke="rgb(216,216,210)" stroke-width="7">
+<title>σ₂ = 0.436 MPa</title>
+</path>
+<path d="M310,90L310,97" stroke="rgb(207,207,210)" stroke-width="7">
+<title>σ₂ = 0.611 MPa</title>
+</path>
+<path d="M310,97L310,104" stroke="rgb(198,198,210)" stroke-width="7">
+<title>σ₂ = 0.784 MPa</title>
+</path>
+<path d="M310,104L310,111" stroke="rgb(189,189,210)" stroke-width="7">
+<title>σ₂ = 0.953 MPa</title>
+</path>
+<path d="M310,111L310,118" stroke="rgb(181,181,210)" stroke-width="7">
+<title>σ₂ = 1.119 MPa</title>
+</path>
+<path d="M310,118L310,125" stroke="rgb(173,173,210)" stroke-width="7">
+<title>σ₂ = 1.281 MPa</title>
+</path>
+<path d="M310,125L310,132" stroke="rgb(165,165,210)" stroke-width="7">
+<title>σ₂ = 1.440 MPa</title>
+</path>
+<path d="M310,132L310,139" stroke="rgb(157,157,210)" stroke-width="7">
+<title>σ₂ = 1.596 MPa</title>
+</path>
+<path d="M310,139L310,146" stroke="rgb(149,149,210)" stroke-width="7">
+<title>σ₂ = 1.749 MPa</title>
+</path>
+<path d="M310,146L310,153" stroke="rgb(141,141,210)" stroke-width="7">
+<title>σ₂ = 1.898 MPa</title>
+</path>
+<path d="M310,153L310,160" stroke="rgb(134,134,210)" stroke-width="7">
+<title>σ₂ = 2.043 MPa</title>
+</path>
+<path d="M310,160L310,167" stroke="rgb(127,127,210)" stroke-width="7">
+<title>σ₂ = 2.186 MPa</title>
+</path>
+<path d="M310,167L310,174" stroke="rgb(119,119,210)" stroke-width="7">
+<title>σ₂ = 2.325 MPa</title>
+</path>
+<path d="M310,174L310,181" stroke="rgb(113,113,210)" stroke-width="7">
+<title>σ₂ = 2.460 MPa</title>
+</path>
+<path d="M310,181L310,188" stroke="rgb(106,106,210)" stroke-width="7">
+<title>σ₂ = 2.592 MPa</title>
+</path>
+<path d="M310,188L310,195" stroke="rgb(99,99,210)" stroke-width="7">
+<title>σ₂ = 2.721 MPa</title>
+</path>
+<path d="M310,195L312.1604938271605,195" stroke="rgb(127,127,210)" stroke-width="7">
+<title>σ₂ = 2.177 MPa</title>
+</path>
+<path d="M312.1604938271605,195L314.320987654321,195" stroke="rgb(130,130,210)" stroke-width="7">
+<title>σ₂ = 2.124 MPa</title>
+</path>
+<path d="M314.320987654321,195L316.48148148148147,195" stroke="rgb(132,132,210)" stroke-width="7">
+<title>σ₂ = 2.072 MPa</title>
+</path>
+<path d="M316.48148148148147,195L318.641975308642,195" stroke="rgb(135,135,210)" stroke-width="7">
+<title>σ₂ = 2.019 MPa</title>
+</path>
+<path d="M318.641975308642,195L320.8024691358025,195" stroke="rgb(138,138,210)" stroke-width="7">
+<title>σ₂ = 1.967 MPa</title>
+</path>
+<path d="M320.8024691358025,195L322.96296296296293,195" stroke="rgb(140,140,210)" stroke-width="7">
+<title>σ₂ = 1.914 MPa</title>
+</path>
+<path d="M322.96296296296293,195L325.12345679012344,195" stroke="rgb(143,143,210)" stroke-width="7">
+<title>σ₂ = 1.862 MPa</title>
+</path>
+<path d="M325.12345679012344,195L327.28395061728395,195" stroke="rgb(146,146,210)" stroke-width="7">
+<title>σ₂ = 1.809 MPa</title>
+</path>
+<path d="M327.28395061728395,195L329.44444444444446,195" stroke="rgb(148,148,210)" stroke-width="7">
+<title>σ₂ = 1.757 MPa</title>
+</path>
+<path d="M329.44444444444446,195L331.60493827160496,195" stroke="rgb(151,151,210)" stroke-width="7">
+<title>σ₂ = 1.704 MPa</title>
+</path>
+<path d="M331.60493827160496,195L333.7654320987654,195" stroke="rgb(154,154,210)" stroke-width="7">
+<title>σ₂ = 1.652 MPa</title>
+</path>
+<path d="M333.7654320987654,195L335.9259259259259,195" stroke="rgb(156,156,210)" stroke-width="7">
+<title>σ₂ = 1.599 MPa</title>
+</path>
+<path d="M335.9259259259259,195L338.08641975308643,195" stroke="rgb(159,159,210)" stroke-width="7">
+<title>σ₂ = 1.547 MPa</title>
+</path>
+<path d="M338.08641975308643,195L340.2469135802469,195" stroke="rgb(162,162,210)" stroke-width="7">
+<title>σ₂ = 1.494 MPa</title>
+</path>
+<path d="M340.2469135802469,195L342.4074074074074,195" stroke="rgb(164,164,210)" stroke-width="7">
+<title>σ₂ = 1.442 MPa</title>
+</path>
+<path d="M342.4074074074074,195L344.5679012345679,195" stroke="rgb(167,167,210)" stroke-width="7">
+<title>σ₂ = 1.389 MPa</title>
+</path>
+<path d="M344.5679012345679,195L346.7283950617284,195" stroke="rgb(170,170,210)" stroke-width="7">
+<title>σ₂ = 1.337 MPa</title>
+</path>
+<path d="M346.7283950617284,195L348.8888888888889,195" stroke="rgb(173,173,210)" stroke-width="7">
+<title>σ₂ = 1.284 MPa</title>
+</path>
+<path d="M348.8888888888889,195L351.04938271604937,195" stroke="rgb(175,175,210)" stroke-width="7">
+<title>σ₂ = 1.232 MPa</title>
+</path>
+<path d="M351.04938271604937,195L353.2098765432099,195" stroke="rgb(178,178,210)" stroke-width="7">
+<title>σ₂ = 1.179 MPa</title>
+</path>
+<line x1="331" x2="364" y1="193" y2="193" stroke="#42677e"/>
+<line x1="331" x2="331" y1="193" y2="160" stroke="#42677e"/>
+<text x="367" y="197">+y</text>
+<text x="332" y="156">+z</text>
+<text x="310" y="225" style="fill:#9c2525">−3.57</text>
+<text x="385" y="225" style="fill:#33339b">+3.57</text>
+<text x="560" y="26">τ₁₂ (MPa)</text>
+<path d="M603.2098765432099,55L601.0493827160494,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M601.0493827160494,55L598.8888888888889,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M598.8888888888889,55L596.7283950617284,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M596.7283950617284,55L594.5679012345679,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M594.5679012345679,55L592.4074074074074,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M592.4074074074074,55L590.2469135802469,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M590.2469135802469,55L588.0864197530864,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M588.0864197530864,55L585.9259259259259,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M585.9259259259259,55L583.7654320987655,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M583.7654320987655,55L581.604938271605,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M581.604938271605,55L579.4444444444445,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M579.4444444444445,55L577.283950617284,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M577.283950617284,55L575.1234567901234,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M575.1234567901234,55L572.9629629629629,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M572.9629629629629,55L570.8024691358024,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M570.8024691358024,55L568.641975308642,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M568.641975308642,55L566.4814814814815,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M566.4814814814815,55L564.320987654321,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M564.320987654321,55L562.1604938271605,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M562.1604938271605,55L560,55" stroke="rgb(79,79,210)" stroke-width="7">
+<title>τ₁₂ = 3.657 MPa</title>
+</path>
+<path d="M560,55L560,62" stroke="rgb(56,56,210)" stroke-width="7">
+<title>τ₁₂ = 4.183 MPa</title>
+</path>
+<path d="M560,62L560,69" stroke="rgb(75,75,210)" stroke-width="7">
+<title>τ₁₂ = 3.743 MPa</title>
+</path>
+<path d="M560,69L560,76" stroke="rgb(94,94,210)" stroke-width="7">
+<title>τ₁₂ = 3.303 MPa</title>
+</path>
+<path d="M560,76L560,83" stroke="rgb(113,113,210)" stroke-width="7">
+<title>τ₁₂ = 2.862 MPa</title>
+</path>
+<path d="M560,83L560,90" stroke="rgb(133,133,210)" stroke-width="7">
+<title>τ₁₂ = 2.422 MPa</title>
+</path>
+<path d="M560,90L560,97" stroke="rgb(152,152,210)" stroke-width="7">
+<title>τ₁₂ = 1.982 MPa</title>
+</path>
+<path d="M560,97L560,104" stroke="rgb(171,171,210)" stroke-width="7">
+<title>τ₁₂ = 1.541 MPa</title>
+</path>
+<path d="M560,104L560,111" stroke="rgb(190,190,210)" stroke-width="7">
+<title>τ₁₂ = 1.101 MPa</title>
+</path>
+<path d="M560,111L560,118" stroke="rgb(209,209,210)" stroke-width="7">
+<title>τ₁₂ = 0.661 MPa</title>
+</path>
+<path d="M560,118L560,125" stroke="rgb(228,228,210)" stroke-width="7">
+<title>τ₁₂ = 0.220 MPa</title>
+</path>
+<path d="M560,125L560,132" stroke="rgb(205,228,228)" stroke-width="7">
+<title>τ₁₂ = −0.220 MPa</title>
+</path>
+<path d="M560,132L560,139" stroke="rgb(205,209,209)" stroke-width="7">
+<title>τ₁₂ = −0.661 MPa</title>
+</path>
+<path d="M560,139L560,146" stroke="rgb(205,190,190)" stroke-width="7">
+<title>τ₁₂ = −1.101 MPa</title>
+</path>
+<path d="M560,146L560,153" stroke="rgb(205,171,171)" stroke-width="7">
+<title>τ₁₂ = −1.541 MPa</title>
+</path>
+<path d="M560,153L560,160" stroke="rgb(205,152,152)" stroke-width="7">
+<title>τ₁₂ = −1.982 MPa</title>
+</path>
+<path d="M560,160L560,167" stroke="rgb(205,133,133)" stroke-width="7">
+<title>τ₁₂ = −2.422 MPa</title>
+</path>
+<path d="M560,167L560,174" stroke="rgb(205,113,113)" stroke-width="7">
+<title>τ₁₂ = −2.862 MPa</title>
+</path>
+<path d="M560,174L560,181" stroke="rgb(205,94,94)" stroke-width="7">
+<title>τ₁₂ = −3.303 MPa</title>
+</path>
+<path d="M560,181L560,188" stroke="rgb(205,75,75)" stroke-width="7">
+<title>τ₁₂ = −3.743 MPa</title>
+</path>
+<path d="M560,188L560,195" stroke="rgb(205,56,56)" stroke-width="7">
+<title>τ₁₂ = −4.183 MPa</title>
+</path>
+<path d="M560,195L562.1604938271605,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M562.1604938271605,195L564.320987654321,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M564.320987654321,195L566.4814814814815,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M566.4814814814815,195L568.641975308642,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M568.641975308642,195L570.8024691358024,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M570.8024691358024,195L572.9629629629629,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M572.9629629629629,195L575.1234567901234,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M575.1234567901234,195L577.283950617284,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M577.283950617284,195L579.4444444444445,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M579.4444444444445,195L581.604938271605,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M581.604938271605,195L583.7654320987655,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M583.7654320987655,195L585.9259259259259,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M585.9259259259259,195L588.0864197530864,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M588.0864197530864,195L590.2469135802469,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M590.2469135802469,195L592.4074074074074,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M592.4074074074074,195L594.5679012345679,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M594.5679012345679,195L596.7283950617284,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M596.7283950617284,195L598.8888888888889,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M598.8888888888889,195L601.0493827160494,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<path d="M601.0493827160494,195L603.2098765432099,195" stroke="rgb(205,79,79)" stroke-width="7">
+<title>τ₁₂ = −3.657 MPa</title>
+</path>
+<line x1="581" x2="614" y1="193" y2="193" stroke="#42677e"/>
+<line x1="581" x2="581" y1="193" y2="160" stroke="#42677e"/>
+<text x="617" y="197">+y</text>
+<text x="582" y="156">+z</text>
+<text x="560" y="225" style="fill:#9c2525">−4.18</text>
+<text x="635" y="225" style="fill:#33339b">+4.18</text>
+</svg></figure><h4>Selected ply stresses at the midpoint of each component</h4><p>σₓ is the stress along the spar. σ₁ and σ₂ are the stresses in the material directions of the selected ply.</p><div id="signedStress"><div class="scroll"><table><thead><tr><th scope="col">Component</th><th scope="col">Angle</th><th scope="col">σₓ, MPa</th><th scope="col">σ₁, MPa</th><th scope="col">σ₂, MPa</th><th scope="col">τ₁₂, MPa</th></tr></thead><tbody><tr><td>Upper flange</td><td>45°</td><td>−8.29</td><td>−6.20</td><td>−3.07</td><td>+3.66</td></tr><tr><td>Lower flange</td><td>45°</td><td>+12.17</td><td>+15.34</td><td>+1.68</td><td>−3.66</td></tr><tr><td>Web</td><td>45°</td><td>−3.79</td><td>−8.94</td><td>+1.36</td><td>−0.00</td></tr></tbody></table></div></div></section>
+<section id="method"><h2>2. Calculation method</h2>
+<details open><summary>From lift to section resultants</summary>
+<p>Enter the lift on one wing half before applying the load factor. For a symmetrically loaded wing, use half the total wing lift. The integral of the spanwise load distribution over the semi-span equals the specified lift on that wing half. The load factor is applied once to the lift and to the total airfoil pitching moment.</p>
+<p>Cut the cantilever wing at <i>x</i> and consider the portion from that section to the tip <i>L</i>. The variable <i>ξ</i> denotes a position within that portion, and <i>dξ</i> is the spanwise length of a small loaded strip.</p>
+<div class="eq"><math display="block"><mtext>V(x) = </mtext><msubsup><mo>∫</mo><mi>x</mi><mi>L</mi></msubsup><mtext>p(ξ) dξ</mtext></math></div>
+<p><b>Shear force V.</b> The strip carries a force <i>p(ξ)dξ</i>. Summing the forces on all strips outboard of the section gives the shear force at the section.</p>
+<div class="eq"><math display="block"><mtext>M(x) = </mtext><msubsup><mo>∫</mo><mi>x</mi><mi>L</mi></msubsup><mtext>p(ξ)(ξ − x) dξ</mtext></math></div>
+<p><b>Bending moment M.</b> Multiply the same strip force by its spanwise lever arm <i>ξ − x</i>. Forces acting farther from the section have a greater bending lever arm.</p>
+<div class="eq"><math display="block"><mtext>T(x) = eV(x) + </mtext><msubsup><mo>∫</mo><mi>x</mi><mi>L</mi></msubsup><msub><mi>m</mi><mi>p</mi></msub><mtext>(ξ) dξ</mtext></math></div>
+<p><b>Torque T.</b> Measure the lift lever arm <i>e</i> from the shear centre in the cross-section. When the lever arm is the same for all strips, their torques sum to <i>eV</i>. The second contribution is the sum of the airfoil pitching moments about the spanwise axis.</p>
+<p><b>Uniform-load example.</b> Suppose 1 m of wing remains outboard of the section, carrying 1,000 N/m at an offset of 20 mm from the shear centre. Then <i>V</i> = 1,000 N, <i>M</i> = 1,000 × 0.5 = 500 N·m, and <i>T</i> = 1,000 × 0.020 = 20 N·m for zero airfoil pitching moment. The bending lever arm is 0.5 m and the torsional lever arm is 0.020 m.</p>
+<p><i>p</i> is the distributed lift and <i>m</i><sub>p</sub> is the distributed airfoil pitching moment. Both use the same normalised distribution in this model. <i>e</i> is the signed offset from the shear centre to the lift line of action. When the web is the reference, <i>e = y</i><sub>load</sub> − <i>y</i><sub>SC</sub>. The shear centre is calculated for each layup combination. If <i>e</i> and the airfoil pitching moment are both zero, the torque is zero.</p>
+</details>
+<details open><summary>From section resultants to ply stresses</summary>
+<p>The unidirectional ply engineering constants define the reduced stiffness matrix <i>Q</i>. Transformation through the ply angle gives <i>Q̄</i>. Integrating <i>Q̄</i>, <i>nQ̄</i> and <i>n²Q̄</i> through the thickness gives the A, B and D matrices. A symmetric layup gives B ≈ 0, and balanced ±45° plies give A₁₆ ≈ 0 and A₂₆ ≈ 0. D₁₆ and D₂₆ are retained in the local buckling analysis.</p>
+<div class="eq"><math display="block"><msub><mi>ε</mi><mi>x</mi></msub><mo>=</mo><mo>−</mo><mfrac><mrow><mi>Mz</mi></mrow><mrow><mi>EI</mi></mrow></mfrac></math></div><p>The bending stiffness <i>EI</i> is obtained by integrating the axial stiffness <i>A</i>₁₁ − <i>A</i>₁₂²/<i>A</i>₂₂ of each component, weighted by the squared distance to the neutral axis. Axial strain varies through the web height. Transverse shear produces a shear flow <i>q</i>(<i>s</i>), obtained by integrating along the open contour. It vanishes at both free edges.</p>
+<div class="eq"><math display="block"><mtext>GJ ≈ 4</mtext><mo>∑</mo><msub><mi>b</mi><mi>j</mi></msub><msub><mi>D</mi><mi>66,j</mi></msub></math></div><div class="eq"><math display="block"><mi>θ′</mi><mo>=</mo><mfrac><mrow><mi>T</mi></mrow><mrow><mi>GJ</mi></mrow></mfrac></math></div><div class="eq"><math display="block"><msub><mi>γ</mi><mi>xs</mi></msub><mtext>(n) = </mtext><mfrac><mrow><mi>q</mi></mrow><mrow><msub><mi>A</mi><mi>66</mi></msub></mrow></mfrac><mtext> − 2nθ′</mtext></math></div>
+<p>In the Saint-Venant torsion approximation, torsional shear strain varies through the thickness and changes sign at the midsurface. Here <i>b</i><sub>j</sub> is the width of the thin-walled component, or <i>h</i> for the web. For an isotropic strip, <i>GJ = Gb<sub>j</sub>t<sub>j</sub>³/3</i>. The torsional stiffness model simplifies the interaction between strips. The combined strains are transformed to the fibre axes 1–2, then σ₁, σ₂ and τ₁₂ are evaluated at both surfaces of each ply. Strength is checked at 17 cross-sections and nine points across each component.</p>
+</details>
+<details open><summary>Failure criteria and when to use them</summary>
+<div class="scroll"><table><thead><tr><th>Criterion</th><th>What it evaluates</th><th>When to use it</th></tr></thead><tbody>
+<tr><td>Tsai–Wu</td><td>Linear and quadratic stress terms, including σ₁σ₂ interaction. Tensile and compressive strengths are treated separately.</td><td>For a combined stress assessment. Five coefficients follow from uniaxial and shear strengths. Determine F₁₂ from combined-stress data or vary it in a sensitivity analysis.</td></tr>
+<tr><td>Tsai–Hill</td><td>A quadratic expression with a σ₁σ₂ term. In this implementation, X and Y are selected according to the signs of the stresses.</td><td>For an initial comparison when uniaxial strengths and shear strength are known. The criterion gives a single failure index.</td></tr>
+<tr><td>Hashin</td><td>Evaluates fibre tension, fibre compression, matrix tension and matrix compression separately. The matrix compression expression uses S₂₃, the ply shear strength in the 2–3 plane.</td><td>Use it to identify the governing ply failure mode. Check that the selected S₂₃ and α are appropriate.</td></tr>
+<tr><td>Maximum stress</td><td>Compares each of the three stress components with its corresponding strength.</td><td>For a straightforward initial check and to identify the dominant stress component. Stress interactions are omitted.</td></tr>
+</tbody></table></div>
+<h3>Tsai–Hill</h3><div class="eq"><math display="block"><mi>FI</mi><mo>=</mo><mfrac><mrow><msup><msub><mi>σ</mi><mi>1</mi></msub><mn>2</mn></msup></mrow><mrow><msup><mi>X</mi><mn>2</mn></msup></mrow></mfrac><mo>−</mo><mfrac><mrow><msub><mi>σ</mi><mi>1</mi></msub><msub><mi>σ</mi><mi>2</mi></msub></mrow><mrow><msup><mi>X</mi><mn>2</mn></msup></mrow></mfrac><mo>+</mo><mfrac><mrow><msup><msub><mi>σ</mi><mi>2</mi></msub><mn>2</mn></msup></mrow><mrow><msup><mi>Y</mi><mn>2</mn></msup></mrow></mfrac><mo>+</mo><mfrac><mrow><msup><msub><mi>τ</mi><mi>12</mi></msub><mn>2</mn></msup></mrow><mrow><msup><msub><mi>S</mi><mi>12</mi></msub><mn>2</mn></msup></mrow></mfrac></math></div>
+<h3>Tsai–Wu</h3><div class="eq"><math display="block"><mi>FI</mi><mo>=</mo><msub><mi>F</mi><mi>1</mi></msub><msub><mi>σ</mi><mi>1</mi></msub><mo>+</mo><msub><mi>F</mi><mi>2</mi></msub><msub><mi>σ</mi><mi>2</mi></msub><mo>+</mo><msub><mi>F</mi><mi>11</mi></msub><msup><msub><mi>σ</mi><mi>1</mi></msub><mn>2</mn></msup><mo>+</mo><msub><mi>F</mi><mi>22</mi></msub><msup><msub><mi>σ</mi><mi>2</mi></msub><mn>2</mn></msup><mo>+</mo><mn>2</mn><msub><mi>F</mi><mi>12</mi></msub><msub><mi>σ</mi><mi>1</mi></msub><msub><mi>σ</mi><mi>2</mi></msub><mo>+</mo><msub><mi>F</mi><mi>66</mi></msub><msup><msub><mi>τ</mi><mi>12</mi></msub><mn>2</mn></msup></math></div>
+<p>Enter tensile and compressive strengths as positive magnitudes. Five coefficients are obtained from these strengths and the shear strength.</p><div class="eq"><math display="block"><msub><mi>F</mi><mi>1</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msub><mi>X</mi><mi>t</mi></msub></mrow></mfrac><mo>−</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msub><mi>X</mi><mi>c</mi></msub></mrow></mfrac></math></div>
+<div class="eq"><math display="block"><msub><mi>F</mi><mi>2</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msub><mi>Y</mi><mi>t</mi></msub></mrow></mfrac><mo>−</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msub><mi>Y</mi><mi>c</mi></msub></mrow></mfrac></math></div>
+<div class="eq"><math display="block"><msub><mi>F</mi><mi>11</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msub><mi>X</mi><mi>t</mi></msub><msub><mi>X</mi><mi>c</mi></msub></mrow></mfrac><mtext> </mtext><msub><mi>F</mi><mi>22</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msub><mi>Y</mi><mi>t</mi></msub><msub><mi>Y</mi><mi>c</mi></msub></mrow></mfrac><mtext> </mtext><msub><mi>F</mi><mi>66</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msup><msub><mi>S</mi><mi>12</mi></msub><mn>2</mn></msup></mrow></mfrac></math></div>
+<div class="eq"><math display="block"><msub><mi>F</mi><mi>12</mi></msub><mo>=</mo><msubsup><mi>f</mi><mi>12</mi><mo>*</mo></msubsup><msqrt><msub><mi>F</mi><mi>11</mi></msub><msub><mi>F</mi><mi>22</mi></msub></msqrt></math></div>
+<h3>Hashin</h3><p><strong>Fibre tensile failure</strong></p><div class="eq"><math display="block"><mi>FI</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>σ</mi><mi>1</mi></msub></mrow><mrow><msub><mi>X</mi><mi>t</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mi>α</mi><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>τ</mi><mi>12</mi></msub></mrow><mrow><msub><mi>S</mi><mi>12</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<p><strong>Fibre compressive failure</strong></p><div class="eq"><math display="block"><mi>FI</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>σ</mi><mi>1</mi></msub></mrow><mrow><msub><mi>X</mi><mi>c</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<p><strong>Matrix tensile failure</strong></p><div class="eq"><math display="block"><mi>FI</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>σ</mi><mi>2</mi></msub></mrow><mrow><msub><mi>Y</mi><mi>t</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>τ</mi><mi>12</mi></msub></mrow><mrow><msub><mi>S</mi><mi>12</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<p><strong>Matrix compressive failure</strong></p><div class="eq"><math display="block"><mi>FI</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>σ</mi><mi>2</mi></msub></mrow><mrow><mn>2</mn><msub><mi>S</mi><mi>23</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mo>[</mo><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>Y</mi><mi>c</mi></msub></mrow><mrow><mn>2</mn><msub><mi>S</mi><mi>23</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mo>−</mo><mn>1</mn><mo>]</mo><mfrac><mrow><msub><mi>σ</mi><mi>2</mi></msub></mrow><mrow><msub><mi>Y</mi><mi>c</mi></msub></mrow></mfrac><mo>+</mo><msup><mrow><mo>(</mo><mfrac><mrow><msub><mi>τ</mi><mi>12</mi></msub></mrow><mrow><msub><mi>S</mi><mi>12</mi></msub></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+<p>These criteria predict failure initiation in an individual ply. The spar may continue to carry load after first-ply failure. Evaluating that response requires stiffness degradation and load redistribution. Delamination requires a separate check.</p>
+</details>
+<details open><summary>How do Tsai–Wu and Tsai–Hill results differ?</summary>
+<p>Both criteria use the same five ply strengths Xₜ, X꜀, Yₜ, Y꜀ and S₁₂ and the same calculated stresses σ₁, σ₂ and τ₁₂. Tsai–Wu also requires F₁₂ or its dimensionless form f₁₂*. In uniaxial tension or compression and in pure shear, both criteria reproduce the input strengths. Under combined stresses, the predicted load at first-ply failure can differ.</p>
+<h3>Failure index FI and load multiplier λ</h3>
+<p><b>FI</b> is the <b>failure index</b> for the selected criterion at the applied load.</p>
+<table><thead><tr><th>Condition</th><th>Interpretation for the ply</th></tr></thead><tbody><tr><td>FI &lt; 1</td><td>The criterion threshold has yet to be reached.</td></tr><tr><td>FI = 1</td><td>Ply failure initiation is predicted.</td></tr><tr><td>FI &gt; 1</td><td>The criterion threshold has been exceeded.</td></tr></tbody></table>
+<p><b>λ</b> is the proportional load multiplier required to reach FI = 1. The proportions of the load components remain fixed as the load is scaled. The lowest λ over all plies and evaluated points gives the reserve factor to first-ply failure.</p><div class="eq"><math display="block"><mtext>Tsai–Hill </mtext><mi>λ</mi><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><msqrt><mi>FI</mi></msqrt></mrow></mfrac></math></div><div class="eq"><math display="block"><mtext>Tsai–Wu </mtext><mi>a</mi><msup><mi>λ</mi><mn>2</mn></msup><mo>+</mo><mi>bλ</mi><mo>=</mo><mn>1</mn></math></div><p>In the Tsai–Wu equation, <i>a</i> is the sum of the quadratic terms and <i>b</i> is the sum of the linear terms at the applied stresses. Use the positive root.</p><div class="eq"><math display="block"><mtext>Margin of safety = λ − 1</mtext></math></div><p>If λ = 1.34, the predicted failure initiation load is 1.34 times the applied load, a 34% margin. At λ = 1 the margin is zero. When λ &lt; 1, the applied load exceeds the predicted failure load.</p>
+<p><b>Example.</b> Using the default material properties and (σ₁, σ₂, τ₁₂) = (100, 20, 15) MPa:</p>
+<div class="scroll"><table><thead><tr><th>Criterion</th><th>FI</th><th>λ</th></tr></thead><tbody>
+<tr><td>Tsai–Hill</td><td>0.556</td><td>1.341</td></tr>
+<tr><td>Tsai–Wu, f₁₂* = −0.5</td><td>0.507</td><td>1.570</td></tr>
+<tr><td>Tsai–Wu, f₁₂* = 0</td><td>0.618</td><td>1.355</td></tr>
+<tr><td>Tsai–Wu, f₁₂* = +0.5</td><td>0.729</td><td>1.213</td></tr>
+</tbody></table></div></details>
+<details open><summary>Tsai–Wu coefficient F₁₂, bounds and tests</summary>
+<p>In uniaxial tests, at least one of σ₁ and σ₂ is zero, so the term 2F₁₂σ₁σ₂ vanishes. The uniaxial and shear tests determine F₁, F₂, F₁₁, F₂₂ and F₆₆. F₁₂ remains unknown. Its unit is MPa⁻². The demonstrator takes the dimensionless input f₁₂* = F₁₂/√(F₁₁F₂₂).</p>
+<div class="eq"><math display="block"><msub><mi>F</mi><mi>12</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn><mo>−</mo><msub><mi>F</mi><mi>1</mi></msub><msub><mi>σ</mi><mi>1</mi></msub><mo>−</mo><msub><mi>F</mi><mi>2</mi></msub><msub><mi>σ</mi><mi>2</mi></msub><mo>−</mo><msub><mi>F</mi><mi>11</mi></msub><msup><msub><mi>σ</mi><mi>1</mi></msub><mn>2</mn></msup><mo>−</mo><msub><mi>F</mi><mi>22</mi></msub><msup><msub><mi>σ</mi><mi>2</mi></msub><mn>2</mn></msup><mo>−</mo><msub><mi>F</mi><mi>66</mi></msub><msup><msub><mi>τ</mi><mi>12</mi></msub><mn>2</mn></msup></mrow><mrow><mn>2</mn><msub><mi>σ</mi><mi>1</mi></msub><msub><mi>σ</mi><mi>2</mi></msub></mrow></mfrac></math></div>
+<p>Use the stresses at failure initiation in the specimen gauge section. Both normal stresses must be present, so σ₁σ₂ ≠ 0. For equal biaxial tension, σ₁ = σ₂ = σ<sub>b</sub> and τ₁₂ ≈ 0, and the denominator becomes 2σ<sub>b</sub>². Equal stresses may require different forces or strains. One reliable measurement determines the one unknown coefficient. Repeated tests and several σ₂/σ₁ ratios help quantify scatter and assess predictions over the stress range of interest.</p>
+<p>A cruciform specimen can be used, with its loading axes aligned with material directions 1 and 2. Two independent actuators load the specimen along and across the fibres. Confirm that the gauge section reaches the required stress ratio, that both components are significant and that failure initiates there. For compression, distinguish material failure from specimen buckling. Estimate the stresses from a calibrated specimen model and measured gauge-section strains.</p>
+<p>Positive definiteness of the quadratic part in the σ₁–σ₂ plane requires F₁₁F₂₂ − F₁₂² &gt; 0, hence −1 &lt; f₁₂* &lt; 1. The demonstrator enforces this strict inequality. Abaqus specifies a normalised input range of [−1, 1] with a default of 0. Autodesk Helius PFA specifies [−0.5, 0] for its model. These are input bounds for the respective models. The demonstrator uses −0.5 as a teaching assumption that should be verified for the composite being studied.</p>
+<p>If biaxial data are unavailable, compare at least f₁₂* = −0.5 and 0, and report how λ and the selected layup change. A negative F₁₂ lowers FI when σ₁ and σ₂ have the same sign and raises it when their signs differ. The conservatism of a chosen value therefore depends on the stress state.</p>
+<p><a href="https://docs.software.vt.edu/abaqusv2025/English/SIMACAEMATRefMap/simamat-c-failuremeasures.htm">Abaqus failure criteria and input ranges</a> · <a href="https://help.autodesk.com/cloudhelp/2024/ENU/HeliusPFA-Help/files/Theory-Manual/Alternative-Failure-Criteria/HELIUS-PFA-MANUAL-TSAI-WU-CRIT.html">Helius PFA input ranges</a> · <a href="https://snebulos.mit.edu/projects/reference/MIL-STD/MIL-HDBK-17-3F.pdf">MIL‑HDBK‑17‑3F, §10.2.3, biaxial test specimens</a></p>
+</details>
+<details open><summary>Local buckling and rib spacing</summary>
+<p>The flange edges at the two ribs and the web are idealised as clamped (CCCF) or simply supported (SSSF). The fourth edge is free. C denotes a clamped edge with zero transverse deflection and zero slope normal to the edge. S denotes a simply supported edge with zero transverse deflection and rotation allowed. F denotes a free edge. All four web edges are modelled as simply supported (SSSS). Assess how much rotation the joints restrain and compare the two flange models if their stiffness is uncertain.</p>
+<p>The Ritz method calculates the local buckling load multiplier using the full D matrix and the membrane resultants <i>N</i><sub>x</sub> and <i>N</i><sub>xs</sub> that vary within the bay. Saint-Venant torsional shear integrates to zero through the thickness and is included in the ply strength check. The buckling geometric stiffness is formed from the membrane resultants. The calculation checks convergence by increasing the Ritz basis order. Post-buckling capacity, local failure at joints and rib strength require separate assessments.</p>
+<p>The model uses equal-length bays. For each layup combination, it starts at the largest permitted spacing and reduces it until all bay multipliers are ≥ 1 and the lowest multipliers from two successive Ritz bases differ by no more than 5%. Among the candidate layups, it selects the minimum spar mass. For equal masses, it returns the first feasible combination. Rib mass is excluded.</p>
+</details>
+</section>
+
+<section id="data"><h2>3. Inputs</h2><p>The default geometry and some properties of the glass-fibre composite are taken from the project notebook. G₁₂, S₁₂, S₂₃ and density are illustrative estimates. The default lift line lies 2 mm from the shear centre to show the effect of a small eccentricity on an open section. If the loads are already factored, enter a load factor of 1.</p>
+<p id="previewInfo">The default teaching case is shown. If the input fields do not appear, download this HTML file and open it in a browser to change the section and recalculate.</p>
+<form id="form"><div id="inputs"></div><div class="tools"><button type="button" id="calculate" disabled>Select layups and rib spacing</button><button class="secondary" id="restore" type="button" disabled>Restore the teaching case</button></div></form>
+<p id="status" role="status" aria-live="polite"></p></section>
+<section id="results" aria-label="Calculation results">
+<h2>Default teaching case results</h2>
+<div class="metrics">
+<div><strong>24 / 8</strong>Plies per flange / web</div>
+<div><strong>900 mm</strong>Rib spacing</div>
+<div><strong>6.78°</strong>Tip twist</div>
+<div><strong>1.664</strong>Lowest local buckling load multiplier</div>
+</div>
+</section>
+<section id="fe"><h2>6. Verification in Abaqus/Standard</h2>
+<p>The Python script reads the demonstrator JSON and builds an open C-section spar model using S4R shell elements. The model uses the selected flange and web layups. Root nodes are fixed, and distributed lift and torque are applied as equivalent nodal forces.</p>
+<div class="tools"><button type="button" id="exportFE" disabled>Download spar model JSON</button><button type="button" id="downloadFE" disabled>Download Python script</button></div>
+<ol><li>Calculate the spar and download the JSON and Python files into the same folder.</li>
+<li><code>python wing_spar_fe.py model wing_spar_fe.json --nx 72 --ns 12</code></li>
+<li><code>abaqus job=wing_spar input=wing_spar.inp interactive</code></li>
+<li><code>abaqus python wing_spar_fe.py stresses wing_spar.odb --x 450 --ply 1</code></li></ol>
+<p>The script exports a CSV with σ₁, σ₂ and τ₁₂ at the ply integration points and three colour stress maps in SVG. It selects the row of elements nearest the requested <i>x</i> coordinate. The map shows the centre integration point through the thickness of the selected ply. Compare the FE and analytical results at the same section and ply and at the same point through its thickness. Check sensitivity to mesh density near the root and where forces are applied.</p>
+<p>The FE example calculates linear-elastic stresses. Ribs are omitted from this model. Where transverse shear moduli G₁₃ and G₂₃ are unavailable, both are set equal to G₁₂. Test data can be entered in the generated model.</p>
+<p><a href="https://docs.software.vt.edu/abaqusv2026/English/SIMACAEELMRefMap/simaelm-c-usingshellsection.htm">Abaqus composite shell integration</a> · <a href="https://docs.software.vt.edu/abaqusv2026/English/SIMACAEOUTRefMap/simaout-c-dboutput-elementoutput.htm">Stress output at ply integration points</a></p></section>
+<section id="solidworks"><h2>7. Verification in SOLIDWORKS Simulation</h2>
+<p>Geometry, material, layups and loads come from the same last successful calculation as the Abaqus export. Recalculate after changing the inputs.</p>
+<p id="sw-state" role="status">Open this HTML file in a browser and calculate the spar to prepare the SOLIDWORKS data.</p>
+<details><summary>Geometry, layup, loads and comparison of results</summary>
+<div class="sw-part" id="sw-geo"><h3>Create the C-section shell</h3>
+<p><strong>X</strong> points from the root to the tip, <strong>Y</strong> from the web towards the free flange edges, and <strong>Z</strong> upwards. The flange midsurfaces lie at Z = ±h/2, and the web midsurface is at Y = 0.</p>
+<div id="sw-geometry">
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th scope="col">Quantity</th>
+<th scope="col">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semi-span L</td>
+<td>1,800.00 mm</td>
+</tr>
+<tr>
+<td>Flange width</td>
+<td>50.00 mm</td>
+</tr>
+<tr>
+<td>Web height</td>
+<td>162.00 mm</td>
+</tr>
+<tr>
+<td>Shear centre relative to the web at Y = 0</td>
+<td>−23.33 mm</td>
+</tr>
+<tr>
+<td>Y coordinate of the lift line</td>
+<td>−21.33 mm</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<label>Number of load segments <select id="sw-segments"><option>4</option><option selected>6</option><option>8</option><option>12</option></select></label>
+<div id="sw-diagram">
+<svg viewBox="0 0 760 215" role="img" aria-label="Channel cross-section and subdivision of the loaded edges along X">
+<text x="20" y="25">Y–Z section</text>
+<path d="M60.864197530864196 62H30V162H60.864197530864196" fill="none" stroke="#186c78" stroke-width="4"/>
+<text x="140" y="25">Side view · load segments</text>
+<g transform="translate(60 0)">
+<path d="M80 80v65" stroke="#90a5b8"/>
+<path d="M175.66666666666669 80v65" stroke="#90a5b8"/>
+<path d="M271.33333333333337 80v65" stroke="#90a5b8"/>
+<path d="M367 80v65" stroke="#90a5b8"/>
+<path d="M462.6666666666667 80v65" stroke="#90a5b8"/>
+<path d="M558.3333333333333 80v65" stroke="#90a5b8"/>
+<path d="M654 80v65" stroke="#90a5b8"/>
+<path d="M80 80H654V145H80Z" fill="none" stroke="#186c78" stroke-width="3"/>
+<text x="75" y="177">X = 0</text>
+<text x="544" y="177">X = 1,800 mm</text>
+</g>
+</svg>
+</div>
+<div class="tools"><button type="button" disabled id="sw-igesFile">Download IGES surfaces</button><button type="button" disabled id="sw-dxfFile">Download C-section DXF</button><button type="button" disabled id="sw-geometryFile">Download STEP surfaces</button></div>
+<ol>
+<li>If STEP import fails, download the IGES file and use <strong>File → Open → IGES (*.igs; *.iges)</strong>. The file contains all spar surfaces divided at the load segment boundaries. Check that all surfaces are present. If they import as separate bodies, use <strong>Knit Surface</strong> or define load-transferring connections in the Simulation study. If neither format imports, use the DXF sketch below.</li>
+<li>Enable <strong>Tools → Add-Ins → SOLIDWORKS Simulation</strong>. Select <strong>New Study → Static</strong>. The composite shell requires Simulation Premium.</li>
+<li>If the flanges and web are separate surface bodies, join their edges or specify a <strong>Bonded</strong> connection. For comparison with Abaqus, verify that the mesh transmits displacements and rotations at the junctions.</li>
+</ol>
+<details open><summary>Build geometry from the DXF contour</summary><ol><li>In a new part, select <strong>Right Plane</strong> (Y–Z). Choose <strong>Insert → DXF/DWG</strong> and open <code>wing_spar_c_section.dxf</code>. Import it as a <strong>2D sketch</strong>, select <strong>Millimeters</strong> and keep the file origin.</li><li>Check the sketch dimensions and axis directions. The web runs along Z and the flanges extend in +Y. Rotate or mirror the sketch in its plane if needed.</li><li>With the sketch selected, choose <strong>Insert → Surface → Extrude</strong>. Select <strong>Blind</strong> and enter the semi-span shown in the table. Extrude along +X. Use <strong>Reverse Direction</strong> if needed.</li><li>At the load segment boundaries listed in the table, create transverse planes and use <strong>Split Line → Intersection</strong> to divide the surfaces. Then assign the layups.</li></ol><p><a href="https://help.solidworks.com/2025/english/SolidWorks/sldworks/t_inserting_dxf-dwg_files.htm">Insert DXF into a part</a> · <a href="https://help.solidworks.com/2025/english/SolidWorks/sldworks/t_creating_an_extrude_feature.htm?format=P">Extrude a surface from a sketch</a></p></details><details><summary>Build the geometry manually</summary>
+<p>In the Y–Z plane, draw an open polyline through (b, h/2), (0, h/2), (0, −h/2) and (b, −h/2). Select <strong>Extruded Surface</strong> and extrude along X by L. Create transverse planes at the load segment boundaries and use <strong>Split Line → Intersection</strong> to divide the surfaces.</p></details>
+<p><a href="https://help.solidworks.com/2025/english/SolidWorks/sldworks/t_reading_step_iges_acis_sw.htm">Open a STEP file</a></p>
+</div>
+
+<div class="sw-part" id="sw-layup"><h3>Define the material and layups</h3>
+<ol><li>Create a linear-elastic orthotropic material. If the dialog uses N/m², multiply the moduli listed in MPa by 10⁶. Strengths are only needed when evaluating a failure criterion.</li>
+<li>In the shell definition, select <strong>Shell Definition → Type → Composite</strong>. Select both flange surfaces and enter their layup. Create a separate definition for the web surfaces. Use the shell midsurface as the reference. If entering the full sequence, turn off <strong>Symmetric</strong> and <strong>Ply angles relative to ply 1</strong>.</li>
+<li>In the preview, align <strong>0° with +X</strong>. The contour defines the positive angle direction in each component: −Y on the upper flange, −Z on the web and +Y on the lower flange. Check the shell normal and the side on which ply 1 starts. The angle sign convention affects comparisons of +45° and −45° plies.</li></ol>
+<div id="sw-material">
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th scope="col">Property</th>
+<th scope="col">Value</th>
+<th scope="col">Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E₁</td>
+<td>27,162.34 MPa</td>
+<td>From JSON</td>
+</tr>
+<tr>
+<td>E₂, E₃</td>
+<td>5,101.87 MPa</td>
+<td>E₂ from JSON. E₃ = E₂ is a teaching assumption.</td>
+</tr>
+<tr>
+<td>ν₁₂, ν₁₃</td>
+<td>0.222902</td>
+<td>ν₁₂ from JSON. ν₁₃ = ν₁₂ is a teaching assumption.</td>
+</tr>
+<tr>
+<td>ν₂₃</td>
+<td>0.30</td>
+<td>Teaching assumption</td>
+</tr>
+<tr>
+<td>G₁₂, G₁₃, G₂₃</td>
+<td>3,000.00 MPa</td>
+<td>G₁₂ from JSON. Both transverse moduli are set to G₁₂ as in the Abaqus example.</td>
+</tr>
+<tr>
+<td>Density</td>
+<td>1,900 kg/m³</td>
+<td>From JSON</td>
+</tr>
+<tr>
+<td>Ply thickness</td>
+<td>0.250 mm</td>
+<td>From JSON</td>
+</tr>
+<tr>
+<td>Xₜ / X꜀</td>
+<td>417.72 / 267.06 MPa</td>
+<td>Longitudinal strengths</td>
+</tr>
+<tr>
+<td>Yₜ / Y꜀</td>
+<td>31.64 / 92.45 MPa</td>
+<td>Transverse strengths</td>
+</tr>
+<tr>
+<td>S₁₂</td>
+<td>45.00 MPa</td>
+<td>Shear strength</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div><div id="sw-stacks">
+<p>
+<strong>Both flanges · 24 plies · 6.00 mm</strong>
+</p>
+<p class="sequence">45° / −45° / 90° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 0° / 90° / −45° / 45°</p>
+<p>
+<strong>Web · 8 plies · 2.00 mm</strong>
+</p>
+<p class="sequence">45° / −45° / 45° / −45° / −45° / 45° / −45° / 45°</p>
+</div>
+<button type="button" disabled id="sw-stackFile">Download layup CSV</button>
+<p>Use this table to enter the layup. To reuse it in SOLIDWORKS, select <strong>Save stack to file</strong> after entering the data for the first time.</p>
+<p><a href="https://help.solidworks.com/2025/english/SolidWorks/cworks/ID_HELP_DEFINE_SHELL.htm">Shell definition and ply orientation settings</a></p>
+</div>
+
+<div class="sw-part" id="sw-loading"><h3>Fix the root and apply the loads</h3>
+<ol><li>Apply <strong>Fixtures → Fixed Geometry</strong> to all three root edges at X = 0.</li>
+<li>For each segment, assign the listed Z force to the <strong>upper and lower web edges separately</strong>. These are the two longitudinal junctions with the flanges. The table gives the force in newtons for each edge in the segment. If you select both edges together, check the <strong>Per item</strong> setting.</li>
+<li>Apply oppositely signed Y forces to those same edges. Select <strong>External Loads → Force → Selected direction</strong> and use <strong>Reverse direction</strong> as needed. Use the magnitude and direction shown in the table. The force couple reproduces the torque. Segmenting preserves the total force and torque, while the bending moment approaches the continuous-load result as the segments are refined.</li></ol>
+<div id="sw-calibration">
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th scope="col">Overall load quantity</th>
+<th scope="col">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vertical force, Z</td>
+<td>3,000.00 N</td>
+</tr>
+<tr>
+<td>Root bending moment, signed</td>
+<td>2,291.83 N·m</td>
+</tr>
+<tr>
+<td>Root bending moment using uniform loads within segments</td>
+<td>2,305.86 N·m</td>
+</tr>
+<tr>
+<td>Torque about the X axis at the web</td>
+<td>−64.00 N·m</td>
+</tr>
+<tr>
+<td>Torque about the shear centre</td>
+<td>6.00 N·m</td>
+</tr>
+<tr>
+<td>Load distribution</td>
+<td>Elliptical</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div><div id="sw-loads">
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th scope="col">No.</th>
+<th scope="col">X start / end, mm</th>
+<th scope="col">Z force per edge, N</th>
+<th scope="col">Upper Y force, N</th>
+<th scope="col">Lower Y force, N</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0.00 / 300.00</td>
+<td>316.8300</td>
+<td>83.4446</td>
+<td>−83.4446</td>
+</tr>
+<tr>
+<td>2</td>
+<td>300.00 / 600.00</td>
+<td>307.7958</td>
+<td>81.0652</td>
+<td>−81.0652</td>
+</tr>
+<tr>
+<td>3</td>
+<td>600.00 / 900.00</td>
+<td>288.8709</td>
+<td>76.0809</td>
+<td>−76.0809</td>
+</tr>
+<tr>
+<td>4</td>
+<td>900.00 / 1,200.00</td>
+<td>257.8503</td>
+<td>67.9109</td>
+<td>−67.9109</td>
+</tr>
+<tr>
+<td>5</td>
+<td>1,200.00 / 1,500.00</td>
+<td>209.2456</td>
+<td>55.1097</td>
+<td>−55.1097</td>
+</tr>
+<tr>
+<td>6</td>
+<td>1,500.00 / 1,800.00</td>
+<td>119.4075</td>
+<td>31.4487</td>
+<td>−31.4487</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<button type="button" disabled id="sw-forcesFile">Download load CSV</button>
+<details><summary>Why is the moment of the force couple taken about the web?</summary>
+<p>The vertical forces are applied at Y = 0. This shifts their line of action from the original aerodynamic load line. The force couple therefore uses the moment about the X axis at the web: <strong>Mₓ = Y<sub>load</sub>F<sub>Z</sub> + M<sub>airfoil</sub></strong>. The upper force is <strong>F<sub>Y</sub> = −Mₓ/h</strong> and the lower force is <strong>+Mₓ/h</strong>. The torque about the shear centre and the torque about the web use different reference axes.</p>
+</details><p><a href="https://help.solidworks.com/2026/English/SolidWorks/cworks/IDC_HELP_LOAD_FORCE.htm">Force direction and application to edges</a></p>
+</div>
+
+<div class="sw-part" id="sw-results"><h3>Run the study and compare results</h3>
+<ol>
+<li>Generate the shell mesh and select <strong>Run</strong>. After solving, select <strong>Results → List Result Force → Reaction force</strong>. The total vertical root reaction should have the opposite sign and approximately the same magnitude as the listed vertical force. Use the same reference when comparing moments.</li>
+<li>Select <strong>Results → Define Stress Plot</strong> and choose the ply. Compare stresses in the same fibre directions and at the same through-thickness location. For the teaching case, compare the first +45° ply at X ≈ 450 mm. For a modified model, choose the section and ply based on its results. For linear-elastic shell stresses at a ply midpoint, average the values at the two surfaces of that ply at the same location.</li>
+<li>Repeat with a finer mesh. Before comparing peak stresses, check whether they occur at the root restraint or load application edges. Compare the sign, distribution and values at selected points in the analytical and FE results.</li>
+</ol>
+<p>For local buckling, create a separate <strong>Buckling</strong> study and reproduce the bay boundary conditions of the demonstrator or model the ribs explicitly. Compare the critical load multiplier and buckling mode.</p>
+<p><a href="https://help.solidworks.com/2025/English/SolidWorks/cworks/HIDD_SIM_HELP_Result_Force.htm">Support reactions</a> · <a href="https://help.solidworks.com/2025/English/SolidWorks/cworks/c_Stress_Analysis_for_Composite_Shells.htm">Individual ply stresses</a></p>
+</div>
+
+</details></section>
+<section id="examples"><h2>8. Comparison exercises</h2>
+<ol><li>Calculate the default case. Change the lift eccentricity from 2 mm to 0 mm and compare the moments, twist and selected layup. Confirm that the torque vanishes when eccentricity and airfoil pitching moment are both zero.</li>
+<li>Compare the CCCF and SSSF boundary conditions. Inspect the flange buckling multipliers for matching layups and discuss why local buckling depends on both bay length and edge restraint. If changing the boundary condition changes the selected layup, record both layups and both rib spacings.</li>
+<li>Compare reserve factors from all criteria for the same load case. Repeat the sizing with Hashin or Tsai–Hill and determine whether the ply count, rib spacing or governing component changes.</li></ol>
+</section>
+<section id="sources"><h2>References</h2>
+<ul>
+<li>Project methodology <i>Analysis of a laminated-composite stabiliser skin</i>. Covers load resultants, classical lamination theory, Tsai–Wu and buckling checks.</li>
+<li>Project notebooks <i>Composite_Spar_CLT_TsaiWu_Buckling</i>, <i>Composite_Spar_Automatic_0deg_Flange_Sizing</i> and <i>Composite_Spar_Automatic_0deg_Flange_Sizing_CCCF</i>. Cover CLT matrices, ply checks, layup sizing and flange boundary conditions.</li>
+<li>Project documents <i>M1_prop</i>, <i>calculation scheme</i>, <i>Section_forces</i>, <i>Calculation formulas</i> and <i>Spar_booms</i>. Cover material and geometry inputs, section resultants, torque about the shear centre and the previous flange model.</li>
+<li>U.S. Department of Defense. (2002). <i>Composite materials handbook. Volume 3. Polymer matrix composites materials usage, design, and analysis</i> (MIL‑HDBK‑17‑3F, §5.6.5 and §5.7).</li>
+<li>Nettles, A. T. (1994). <i>Basic mechanics of laminated composite plates</i> (NASA RP‑1351). NASA. <a href="https://ntrs.nasa.gov/citations/19950009349">Open reference</a></li>
+<li>Tsai, S. W., &amp; Wu, E. M. (1971). A general theory of strength for anisotropic materials. <i>Journal of Composite Materials, 5</i>(1), 58–80. <a href="https://doi.org/10.1177/002199837100500106">Open reference</a></li>
+<li>Hashin, Z. (1980). Failure criteria for unidirectional fiber composites. <i>Journal of Applied Mechanics, 47</i>(2), 329–334. <a href="https://doi.org/10.1115/1.3153664">Open reference</a></li>
+<li>Dassault Systèmes. <i>Plane stress orthotropic failure measures</i> and <i>Damage initiation for fiber-reinforced composites</i>. <a href="https://docs.software.vt.edu/abaqusv2025/English/SIMACAEMATRefMap/simamat-c-failuremeasures.htm">Tsai–Hill and Tsai–Wu expressions</a> · <a href="https://docs.software.vt.edu/abaqusv2025/English/SIMACAEMATRefMap/simamat-c-damageinitfibercomposite.htm">Hashin expressions</a></li>
+<li>Daley, C. <i>Ship Structures I</i>. Memorial University of Newfoundland. <a href="https://www.engr.mun.ca/~cdaley/6002/Lects_6002_19g.pdf">Torsion of thin-walled open sections</a></li>
+</ul></section>
+<nav id="stepControls" class="step-controls" aria-label="Move between steps" hidden></nav>
+</main>
+
+<script>
+const defaults={
+  "L": 1800,
+  "lift": 2000,
+  "factor": 1.5,
+  "shape": "ellipse",
+  "reference": "center",
+  "offset": 2,
+  "moment": 0,
+  "b": 50,
+  "h": 162,
+  "E1": 27162.34,
+  "E2": 5101.873,
+  "nu": 0.222902,
+  "G": 3000,
+  "Xt": 417.7188,
+  "Xc": 267.0565,
+  "Yt": 31.64388,
+  "Yc": 92.45468,
+  "S": 45,
+  "ST": 45,
+  "ply": 0.25,
+  "rho": 1900,
+  "f12": -0.5,
+  "alpha": 1,
+  "min": 8,
+  "max": 32,
+  "pitch": 1800,
+  "maxBays": 14,
+  "criterion": 0,
+  "twist": 8,
+  "support": "clamp",
+  "flange": "both"
+};
+
+const pi = Math.PI, rad = pi / 180;
+const names = ['Upper flange', 'Lower flange', 'Web'];
+const criteria = ['Tsai–Wu','Tsai–Hill','Hashin','Maximum stress'];
+const seq = n => Array.from({length:n},(_,i)=>i);
+const matrix = n => seq(n).map(()=>Array(n).fill(0));
+
+function composite(angles, p) {
+  const nu21 = p.nu * p.E2 / p.E1, den = 1 - p.nu * nu21;
+  const q11 = p.E1 / den, q22 = p.E2 / den, q12 = p.nu * p.E2 / den, q66 = p.G;
+  const A = matrix(3), B = matrix(3), D = matrix(3);
+  const t = angles.length * p.ply;
+  const plies = angles.map((angle,i) => {
+    const c = Math.cos(angle * rad), s = Math.sin(angle * rad);
+    const c2 = c*c, s2 = s*s, cs = c*s;
+    const d1 = q11-q12-2*q66, d2 = q22-q12-2*q66;
+    const b11 = q11*c2*c2+2*(q12+2*q66)*c2*s2+q22*s2*s2;
+    const b22 = q11*s2*s2+2*(q12+2*q66)*c2*s2+q22*c2*c2;
+    const b12 = (q11+q22-4*q66)*c2*s2+q12*(c2*c2+s2*s2);
+    const b16 = cs*(c2*d1-s2*d2), b26 = cs*(s2*d1-c2*d2);
+    const b66 = (q11+q22-2*q12-2*q66)*c2*s2+q66*(c2*c2+s2*s2);
+    const Q = [[b11,b12,b16],[b12,b22,b26],[b16,b26,b66]];
+    const z0 = -t/2 + i*p.ply, z1 = z0+p.ply;
+    for (let j=0;j<3;j++) for (let k=0;k<3;k++) {
+      A[j][k] += Q[j][k]*(z1-z0);
+      B[j][k] += Q[j][k]*(z1*z1-z0*z0)/2;
+      D[j][k] += Q[j][k]*(z1**3-z0**3)/3;
+    }
+    return {i:i+1, angle, c2, s2, cs, z0, z1};
+  });
+  return {angles,plies,A,B,D,t, exA:A[0][0]-A[0][1]**2/A[1][1], q11,q22,q12,q66};
+}
+function resultants(x,p,sc) {
+  const u = Math.min(1,Math.max(0,x/p.L));
+  const d = Math.sqrt(1-u*u);
+  const v = p.shape==='ellipse' ? 2/pi*(Math.acos(u)-u*d) : 1-u;
+  const h = p.shape==='ellipse' ? 4/(3*pi)*d**3 : (1-u*u)/2;
+  const F = p.lift*p.factor;
+  const e = p.reference==='center' ? p.offset : p.offset-sc;
+  return {V:F*v, M:F*p.L*(h-u*v), T:(F*e+1000*p.moment*p.factor)*v};
+}
+function section(f,w,p) {
+  const H = p.h/2;
+  const EI = 2*f.exA*p.b*H*H + w.exA*p.h**3/12;
+  const xsc = -f.exA*H*H*p.b*p.b/EI;
+  const GJ = 4*(2*p.b*f.D[2][2]+p.h*w.D[2][2]);
+  return {EI,GJ,xsc,c:[f,f,w]};
+}
+function membrane(j,u,r,s,p) {
+  const H = p.h/2, [f,,w] = s.c;
+  const z = j===0 ? H : j===1 ? -H : H-p.h*u;
+  const eps = -r.M*z/s.EI;
+  const flange = f.exA*p.b*H;
+  const first = j===0 ? flange*u : j===1 ? flange*(1-u) : flange+w.exA*(H*H-z*z)/2;
+  const q = -r.V*first/s.EI;
+  return {eps,q,Nx:s.c[j].exA*eps, twist:r.T/s.GJ};
+}
+function plyStress(l, ply, n, mid) {
+  const ex = mid.eps, ey = -l.A[0][1]/l.A[1][1]*ex;
+  const gamma = mid.q/l.A[2][2]-2*n*mid.twist;
+  const {c2,s2,cs}=ply;
+  const e1=c2*ex+s2*ey+cs*gamma, e2=s2*ex+c2*ey-cs*gamma;
+  const g12=2*cs*(ey-ex)+(c2-s2)*gamma;
+  return [l.q11*e1+l.q12*e2,l.q12*e1+l.q22*e2,l.q66*g12];
+}
+function positiveRoot(a,b) {
+  if(a<=0) return b>0 ? 1/b : Infinity;
+  const d=Math.hypot(b,2*Math.sqrt(a));
+  return b>=0 ? 2/(d+b) : (d-b)/(2*a);
+}
+function failure([s1,s2,t],p) {
+  const X=s1>=0?p.Xt:p.Xc, Y=s2>=0?p.Yt:p.Yc, shear=(t/p.S)**2;
+  const f11=1/(p.Xt*p.Xc), f22=1/(p.Yt*p.Yc);
+  const q=f11*s1*s1+f22*s2*s2+2*p.f12*Math.sqrt(f11*f22)*s1*s2+shear;
+  const lin=(1/p.Xt-1/p.Xc)*s1+(1/p.Yt-1/p.Yc)*s2;
+  const hill=(s1/X)**2-s1*s2/(X*X)+(s2/Y)**2+shear;
+  const fiber=(s1/X)**2+(s1>=0?p.alpha*shear:0);
+  const mq=s2>=0?(s2/Y)**2+shear:(s2/(2*p.ST))**2+shear;
+  const ml=s2>=0?0:((p.Yc/(2*p.ST))**2-1)*s2/p.Yc;
+  const rfF=positiveRoot(fiber,0), rfM=positiveRoot(mq,ml);
+  const max=Math.max(Math.abs(s1)/X,Math.abs(s2)/Y,Math.abs(t)/p.S);
+  const mode=rfF<=rfM ? (s1>=0?'Fibre tension':'Fibre compression') : (s2>=0?'Matrix tension':'Matrix compression');
+  return [[q+lin,positiveRoot(q,lin),'–'],[hill,positiveRoot(hill,0),'–'],
+    [Math.max(fiber,mq+ml),Math.min(rfF,rfM),mode],[max,1/max,'–']];
+}
+function strength(s,p,detail=false) {
+  const worst=s.c.map(()=>criteria.map(()=>({rf:Infinity})));
+  const rows=[];
+  for(let k=0;k<=16;k++) {
+    const x=p.L*k/16, r=resultants(x,p,s.xsc);
+    for(let j=0;j<3;j++) for(let l=0;l<=8;l++) {
+      const u=l/8, lam=s.c[j], mid=membrane(j,u,r,s,p);
+      for(const ply of lam.plies) for(const [face,z] of [['−',ply.z0],['+',ply.z1]]) {
+        const stress=plyStress(lam,ply,z,mid), checks=failure(stress,p);
+        checks.forEach(([fi,rf,mode],i)=>{
+          if(rf<worst[j][i].rf) worst[j][i]={rf,fi,mode,ply:ply.i,angle:ply.angle,x,u,face,stress};
+        });
+        if(detail && k===0 && l===4) rows.push({j,ply:ply.i,angle:ply.angle,face,stress,checks});
+      }
+    }
+  }
+  return {worst,rows};
+}
+function gauss(n) {
+  const out=[];
+  for(let i=0;i<n;i++){
+    let z=Math.cos(pi*(i+.75)/(n+.5)), der=0, delta=1;
+    while(Math.abs(delta)>1e-14){
+      let a=1,b=z;
+      for(let k=2;k<=n;k++){const c=((2*k-1)*z*b-(k-1)*a)/k;a=b;b=c;}
+      der=n*(z*b-a)/(z*z-1);
+      delta=b/der;z-=delta;
+    }
+    out.push([(1+z)/2,1/((1-z*z)*der*der)]);
+  }
+  return out;
+}
+function functionsAt(u,n,left,right){
+  const gate = (p,x) => [x**p,p?p*x**(p-1):0,p>1?p*(p-1)*x**(p-2):0];
+  const [a,da,dda]=gate(left,u),[b,db,ddb]=gate(right,1-u);
+  const G=a*b,dG=da*b-a*db,ddG=dda*b-2*da*db+a*ddb;
+  const L=[[1,0,0],[2*u-1,2,0]];
+  for(let k=2;k<n;k++){
+    const [f,d,dd]=L[k-1],[g,e,ee]=L[k-2],v=2*u-1;
+    L.push([((2*k-1)*v*f-(k-1)*g)/k,((2*k-1)*(2*f+v*d)-(k-1)*e)/k,((2*k-1)*(4*d+v*dd)-(k-1)*ee)/k]);
+  }
+  return L.slice(0,n).map(([f,d,dd])=>[G*f,dG*f+G*d,ddG*f+2*dG*d+G*dd]);
+}
+function largestGeneralized(K,G) {
+  const n=K.length,L=matrix(n),Y=matrix(n),H=matrix(n);
+  for(let i=0;i<n;i++) for(let j=0;j<=i;j++){
+    let v=K[i][j];for(let k=0;k<j;k++)v-=L[i][k]*L[j][k];
+    if(i===j && !(v>0)) throw Error('Ritzo standumo matrica neteigiama.');
+    L[i][j]=i===j?Math.sqrt(v):v/L[j][j];
+  }
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+    let v=G[i][j];for(let k=0;k<i;k++)v-=L[i][k]*Y[k][j];Y[i][j]=v/L[i][i];
+  }
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+    let v=Y[i][j];for(let k=0;k<j;k++)v-=L[j][k]*H[i][k];H[i][j]=v/L[j][j];
+  }
+  // The Jacobi method preserves negative and positive eigenvalues.
+  const scale=Math.max(Number.MIN_VALUE,...H.flat().map(Math.abs));
+  for(let sweep=0;sweep<35;sweep++){
+    let largest=0;
+    for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+      const h=H[i][j];largest=Math.max(largest,Math.abs(h));
+      if(Math.abs(h)<scale*1e-12)continue;
+      const angle=.5*Math.atan2(2*h,H[j][j]-H[i][i]),c=Math.cos(angle),s=Math.sin(angle);
+      const a=H[i][i],b=H[j][j];
+      H[i][i]=c*c*a+s*s*b-2*c*s*h;H[j][j]=s*s*a+c*c*b+2*c*s*h;H[i][j]=H[j][i]=0;
+      for(let k=0;k<n;k++)if(k!==i&&k!==j){
+        const u=H[k][i],v=H[k][j];H[k][i]=H[i][k]=c*u-s*v;H[k][j]=H[j][k]=s*u+c*v;
+      }
+    }
+    if(largest<scale*1e-10)return Math.max(...H.map((row,i)=>row[i]));
+  }
+  throw Error('The Ritz eigenvalues did not converge.');
+}
+function buckling(j,bay,length,s,p,order,provided) {
+  const count=order*order,K=matrix(count),G=matrix(count);
+  const width=j===2?p.h:p.b, D=s.c[j].D;
+  const clamp=j!==2&&p.support==='clamp', edge=clamp?2:1;
+  const quadrature=gauss(2*order+3);
+  for(const [x,wx] of quadrature){
+    const X=functionsAt(x,order,edge,edge);
+    const loads=provided??resultants((bay+x)*length,p,s.xsc);
+    for(const [y,wy] of quadrature){
+      // Along the contour: top flange free→joint, web joint→joint, bottom joint→free.
+      const Y=functionsAt(y,order,j===0?0:edge,j===1?0:edge);
+      const {Nx,q}=membrane(j,y,loads,s,p);
+      const v=X.flatMap(([f,dx,dxx])=>Y.map(([g,dy,dyy])=>[
+        dxx*g/length**2,f*dyy/width**2,2*dx*dy/(length*width),dx*g/length,f*dy/width
+      ]));
+      const dv=v.map(z=>D.map(row=>row[0]*z[0]+row[1]*z[1]+row[2]*z[2]));
+      const weight=wx*wy*length*width;
+      for(let i=0;i<count;i++)for(let k=0;k<=i;k++){
+        const a=v[i],b=v[k],d=dv[k];
+        K[i][k]+=weight*(a[0]*d[0]+a[1]*d[1]+a[2]*d[2]);
+        G[i][k]-=weight*(Nx*a[3]*b[3]+q*(a[3]*b[4]+a[4]*b[3]));
+      }
+    }
+  }
+  for(let i=0;i<count;i++)for(let k=0;k<i;k++){K[k][i]=K[i][k];G[k][i]=G[i][k];}
+  const mu=largestGeneralized(K,G);
+  return mu>0 ? 1/mu : Infinity;
+}
+function twistDegrees(s,p) {
+  return resultants(0,p,s.xsc).T*p.L*(p.shape==='ellipse'?4/(3*pi):.5)/s.GJ/rad;
+}
+function layouts(p) {
+  const flanges=[], webs=[];
+  const sym=h=>[...h,...h.slice().reverse()];
+  const zeros=n=>Array(n).fill(0);
+  for(let n=p.min;n<=p.max;n+=4){
+    if(p.flange!=='mixed') flanges.push(composite(zeros(n),p));
+    if(p.flange!=='zero') flanges.push(composite(sym([45,-45,90,...zeros(n/2-3)]),p));
+    const half=seq(n/4).flatMap(()=>[45,-45]);
+    webs.push(composite(sym(half),p),composite(sym([45,-45,0,90,...half.slice(4)]),p));
+  }
+  return flanges.flatMap(f=>webs.map(w=>({f,w, mass:p.rho*p.L*(2*p.b*f.t+p.h*w.t)*1e-9})))
+    .sort((a,b)=>a.mass-b.mass);
+}
+function checkBays(s,p,bays,order,cutoff=0) {
+  const rows=[], length=p.L/bays;
+  for(let i=0;i<bays;i++)for(let j=0;j<3;j++){
+    const factor=buckling(j,i,length,s,p,order);
+    rows.push({i,j,factor});
+    if(factor<cutoff)return null;
+  }
+  return rows;
+}
+function optimise(p) {
+  const candidates=layouts(p), tested={layouts:candidates.length,strength:0,twist:0,buckling:0};
+  let fallback=null;
+  for(const {f,w,mass} of candidates) {
+    const s=section(f,w,p), twist=twistDegrees(s,p), {worst}=strength(s,p);
+    const rf=Math.min(...worst.map(x=>x[p.criterion].rf));
+    if(!fallback||rf>fallback.rf)fallback={rf,twist,f,w};
+    if(rf<1){tested.strength++;continue;}
+    if(p.twist>0&&Math.abs(twist)>p.twist){tested.twist++;continue;}
+    for(let bays=Math.ceil(p.L/p.pitch);bays<=p.maxBays;bays++){
+      const coarse=checkBays(s,p,bays,3,1);
+      if(!coarse)continue;
+      const fine=checkBays(s,p,bays,5,1);
+      if(!fine)continue;
+      let refined=checkBays(s,p,bays,6,1), order=6, previous=fine;
+      if(!refined)continue;
+      const minFactor=rows=>Math.min(...rows.map(row=>row.factor));
+      const converged=(a,b)=>minFactor(a)===minFactor(b)||Math.abs(minFactor(a)/minFactor(b)-1)<=.05;
+      if(!converged(previous,refined)){
+        previous=refined;order=7;
+        refined=checkBays(s,p,bays,order,1);
+        if(!refined||!converged(previous,refined))continue;
+      }
+      return {s,twist,mass,bays,coarse,previous,refined,order,tested,...strength(s,p,true)};
+    }
+    tested.buckling++;
+  }
+  return {tested,fallback};
+}
+
+const $=id=>document.getElementById(id);
+const groups=[
+ ['Loads and structural model',[
+  ['L','Semi-span L, mm'],['lift','Lift on one wing half before factoring, N'],['factor','Load factor'],
+  ['shape','Lift distribution',{ellipse:'Elliptical',uniform:'Uniform'}],
+  ['reference','Reference for the lift offset',{center:'From the shear centre',web:'From the web midsurface'}],
+  ['offset','Signed lift offset, mm'],['moment','Total airfoil pitching moment on one wing half before factoring, N·m']]],
+ ['Geometry and ribs',[
+  ['h','Distance between the flange midsurfaces h, mm'],['b','Flange width b, mm'],
+  ['support','Flange edges at both ribs and the web',{clamp:'Clamped (CCCF)',pin:'Simply supported (SSSF)'}],
+  ['pitch','Maximum rib spacing, mm'],['maxBays','Maximum number of rib bays'],['twist','Maximum absolute tip twist, ° (0 disables the limit)']]],
+ ['Unidirectional ply properties',[
+  ['E1','E₁, MPa'],['E2','E₂, MPa'],['G','G₁₂, MPa'],['nu','ν₁₂'],['ply','Ply thickness, mm'],['rho','Density, kg/m³'],
+  ['Xt','Xₜ, MPa'],['Xc','X꜀, MPa'],['Yt','Yₜ, MPa'],['Yc','Y꜀, MPa'],['S','S₁₂, MPa'],['ST','S₂₃, MPa (Hashin)']]],
+ ['Layup search and strength',[
+  ['min','Minimum ply count per component'],['max','Maximum ply count per component'],
+  ['flange','Flange layup family',{both:'[0°] and 0°-dominated',zero:'[0°] only',mixed:'0°-dominated only'}],
+  ['criterion','Failure criterion used for sizing',criteria],['f12','Tsai–Wu interaction parameter f₁₂* (−1 < f₁₂* < 1)'],
+  ['alpha','Hashin fibre tension shear coefficient α (0–1)']]]
+];
+const fields=groups.flatMap(g=>g[1]);
+$('inputs').innerHTML=groups.map(([title,items])=>'<fieldset><legend>'+title+'</legend><div class="fields">'+items.map(([id,label,options])=>
+ '<label for="i-'+id+'">'+label+(options?'<select id="i-'+id+'">'+Object.entries(options).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>':'<input id="i-'+id+'" type="number" step="any" required>')+'</label>').join('')+'</div></fieldset>').join('');
+function setInputs(p){for(const [id] of fields)$('i-'+id).value=p[id];}
+function readInputs(){
+  const p=Object.fromEntries(fields.map(([id,,options])=>[id,options&&id!=='criterion'?$('i-'+id).value:$('i-'+id).valueAsNumber]));
+  p.criterion=Number($('i-criterion').value);
+  const nums=fields.filter(([, ,o])=>!o).map(([id])=>p[id]);
+  if(!nums.every(Number.isFinite))throw Error('Complete all numeric fields.');
+  if(!['L','factor','h','b','pitch','E1','E2','G','ply','rho','Xt','Xc','Yt','Yc','S','ST'].every(k=>p[k]>0)||1-p.nu*p.nu*p.E2/p.E1<=0)
+    throw Error('Check the positive inputs and elastic constants (1 − ν₁₂ν₂₁ > 0).');
+  if(Math.abs(p.f12)>=1||p.alpha<0||p.alpha>1||p.twist<0||(!p.lift&&!p.moment))
+    throw Error('Check the applied load, twist limit and failure criterion parameter ranges.');
+  if(![p.min,p.max].every(v=>Number.isInteger(v)&&v>=8&&v<=48&&v%4===0)||p.max<p.min)
+    throw Error('Ply count limits must be multiples of four from 8 to 48. The maximum must be at least the minimum.');
+  if(!Number.isInteger(p.maxBays)||p.maxBays<1||p.maxBays>24||Math.ceil(p.L/p.pitch)>p.maxBays)
+    throw Error('Check the rib spacing and the number of bays (1–24).');
+  return p;
+}
+const fmt=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'∞';
+const table=(head,body)=>'<div class="scroll"><table><thead><tr>'+head.map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
+ body.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+function trace(title,unit,data){
+  const w=480,h=205,l=68,r=449,t=35,b=165,vals=data.map(a=>a[1]),hi=Math.max(0,...vals),lo=Math.min(0,...vals),range=hi-lo||1;
+  const X=i=>l+(r-l)*i/(data.length-1),Y=v=>(hi-v)*(b-t)/range+t;
+  const path=data.map((a,i)=>(i?'L':'M')+X(i)+','+Y(a[1])).join(' ');
+  return '<figure><figcaption>'+title+', '+unit+'</figcaption><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+title+'"><path d="M'+l+' '+t+'V'+b+'H'+r+'" stroke="#9ab2c5" fill="none"/><path d="M'+l+' '+Y(0)+'H'+r+'" stroke="#bed0dd"/><path d="'+path+'" stroke="#216e89" stroke-width="2.7" fill="none"/><text x="8" y="'+(t+5)+'">'+fmt(hi,1)+'</text><text x="8" y="'+(b+5)+'">'+fmt(lo,1)+'</text><text x="'+l+'" y="191">0</text><text x="'+(r-56)+'" y="191">'+fmt(data.at(-1)[0]/1000,2)+' m</text></svg></figure>';
+}
+function render(p,out){
+  const s=out.s;
+  const sc=(s??(out.fallback?section(out.fallback.f,out.fallback.w,p):null))?.xsc??0;
+  displayedCase={p,sc,s,fe:s?{schema:'sparno-lonzeronas-fe-v1',parameters:p,shearCenter:sc,
+    flange:s.c[0].angles,web:s.c[2].angles}:null};
+  $('exportFE').disabled=!s;
+  solidworks.update(displayedCase.fe);
+  drawSpar(p,sc);
+  drawSection();
+  const rf=out.fallback;
+  if(!s){
+    $('results').innerHTML='<h2>4. Sizing result</h2><p>None of the tested layup and rib spacing combinations met all the requirements.</p>'+
+      (rf?'<p>Best minimum strength reserve factor among candidates λ = '+fmt(rf.rf,3)+'.</p>':'')+searchStatus(out.tested);
+    return;
+  }
+  const root=resultants(0,p,s.xsc), a=p.L/out.bays, min=rows=>Math.min(...rows.map(v=>v.factor));
+  const governing=out.refined.reduce((first,v)=>v.factor<first.factor?v:first);
+  const e=p.reference==='center'?p.offset:p.offset-s.xsc;
+  const layout=table(['Component','Ply angles (°), from −n to +n','n','Thickness, mm','Min. λ for '+criteria[p.criterion]],s.c.map((c,j)=>[names[j],c.angles.join(', '),c.angles.length,fmt(c.t),fmt(out.worst[j][p.criterion].rf,3)]));
+  const plyTable=table(['Component','Criterion','FI','λ','Ply / angle / surface','x, mm / s, mm / u','σ₁ / σ₂ / τ₁₂, MPa','Failure mode'],
+    out.worst.flatMap((group,j)=>group.map((v,i)=>[names[j],criteria[i],fmt(v.fi,3),fmt(v.rf,3),v.stress?v.ply+' / '+v.angle+'° / '+v.face:'–',v.stress?fmt(v.x,0)+' / '+fmt(contourDistance(p,j,v.u),1)+' / '+fmt(v.u,3):'–',v.stress?.map(q=>fmt(q)).join(' / ')??'–',v.mode??'–'])));
+  const stackTable=table(['Component','Ply','Angle','Surface','σ₁ / σ₂ / τ₁₂, MPa','FI · '+criteria[p.criterion]],
+    out.rows.map(v=>[names[v.j],v.ply,v.angle+'°',v.face,v.stress.map(q=>fmt(q)).join(' / '),fmt(v.checks[p.criterion][0],3)]));
+  const mats=s.c.filter((_,j)=>j!==1).map((v,i)=>'<h4>'+(i?'Web':'Flange layup')+'</h4>'+['A','B','D'].map(k=>'<p><strong>'+k+'</strong></p>'+table(['x','s','xs'],v[k].map(r=>r.map(val=>fmt(val,k==='D'?1:2))))).join('')).join('');
+  const ribs=table(['Bay','Start, mm','End, mm',...names],
+    seq(out.bays).map(i=>[i+1,fmt(i*a,1),fmt((i+1)*a,1),...out.refined.filter(r=>r.i===i).map(r=>fmt(r.factor,3))]));
+  const traceData=seq(33).map(i=>{const x=p.L*i/32;return [x,resultants(x,p,s.xsc)];});
+  const example=out.worst[0][p.criterion];
+  $('results').innerHTML='<h2>4. Selected layups and rib stations</h2>'+
+    '<div class="metrics"><div><strong>'+fmt(out.mass,3)+' kg</strong>Spar mass</div><div><strong>'+fmt(a,1)+' mm</strong>Rib spacing</div>'+
+    '<div><strong>'+fmt(out.twist,2)+'°</strong>Tip twist</div><div><strong>'+fmt(min(out.refined),3)+'</strong>Lowest local buckling load multiplier</div></div>'+
+    layout+'<p>Equal-length bays: '+out.bays+'. Intermediate ribs: '+(out.bays-1)+', plus the support sections at the root and tip. The mass includes both flanges and the web.</p>'+
+    '<p>Local buckling is governed by the '+names[governing.j].toLowerCase()+' in bay '+(governing.i+1)+'. Lowest multiplier for successive Ritz bases ('+(out.order-1)+'×'+(out.order-1)+' and '+out.order+'×'+out.order+'): '+fmt(min(out.previous),3)+' → '+fmt(min(out.refined),3)+'.</p>'+
+    ribs+searchStatus(out.tested)+
+    '<h2>Load transfer and stress state</h2>'+table(['Quantity','Value'],[
+      ['V at the root, N',fmt(root.V,1)],['M at the root, N·m',fmt(root.M/1000,2)],['T at the root, N·m',fmt(root.T/1000,2)],
+      ['Shear centre offset from the web, mm',fmt(s.xsc)],['Lift eccentricity from the shear centre, mm',fmt(e)],
+      ['Bending stiffness EI, N·mm²',s.EI.toExponential(3)],['Torsional stiffness GJ, N·mm²',s.GJ.toExponential(3)]])+
+    '<div class="figures">'+[['Shear force V','N','V',1],['Bending moment M','N·m','M',1000],['Torque T','N·m','T',1000]].map(([title,unit,key,scale])=>trace(title,unit,traceData.map(([x,r])=>[x,r[key]/scale]))).join('')+'</div>'+
+    '<h3>Critical plies by failure criterion</h3><p>λ scales all load components proportionally to first-ply failure. Each row gives the point with the lowest λ. <i>x</i> is the spanwise section, <i>s</i> is distance along the C-section contour from the upper flange free edge, and <i>u</i> is the local position within a flange or the web, from 0 to 1. <a href="#viz">View contour coordinates</a>.</p>'+
+    plyTable+'<details><summary>Stresses at both surfaces of each ply at the root, u = 0.5</summary>'+stackTable+'</details>'+
+    '<details><summary>A, B and D matrices</summary><p>A – N/mm, B – N, D – N·mm. The row and column directions are x, s and xs.</p>'+mats+'</details>';
+}
+function searchStatus(t){
+  return '<p>Layup combinations checked: '+t.layouts+'. Rejected by the strength check: '+t.strength+', by the twist limit: '+t.twist+', and by the buckling or convergence check: '+t.buckling+'.</p>';
+}
+function runCalculation(showResults=false){
+  const button=$('calculate');button.disabled=true;
+  $('exportFE').disabled=true;
+  solidworks.update(null,true);
+  $('status').textContent='Checking layups and rib positions…';
+  setTimeout(()=>{
+    try{
+      const p=readInputs(), out=optimise(p);
+      render(p,out);
+      $('status').textContent=out.s?'Calculation complete.':'No feasible design was found within the search limits.';
+      if(showResults && !$('data').hidden) goToStep('results');
+    } catch(err){
+      $('status').textContent='Calculation stopped. '+err.message;
+      $('exportFE').disabled=!displayedCase?.fe;
+      solidworks.update(displayedCase?.fe);
+    } finally {
+      button.disabled=false;
+    }
+  },30);
+}
+$('form').addEventListener('submit',e=>{e.preventDefault();runCalculation(true);});
+$('calculate').onclick=()=>runCalculation(true);
+$('restore').onclick=()=>{setInputs(defaults);runCalculation();};
+const feCode=[
+"\"\"\"Open C-section spar shell model. Units are N, mm and MPa.\n",
+"\n",
+"1. Export wing_spar_fe.json from the demonstrator.\n",
+"2. python wing_spar_fe.py model wing_spar_fe.json --nx 72 --ns 12\n",
+"3. abaqus job=wing_spar input=wing_spar.inp interactive\n",
+"4. abaqus python wing_spar_fe.py stresses wing_spar.odb --x 450 --ply 1\n",
+"\n",
+"Extracts ply stresses at integration points from the element row\n",
+"nearest the requested section. The model calculates linear-elastic\n",
+"stresses. Rib stiffness and buckling are outside its scope.\n",
+"Compare at least two mesh densities.\n",
+"\"\"\"\n",
+"import argparse\n",
+"import csv\n",
+"import json\n",
+"import math\n",
+"from pathlib import Path\n",
+"\n",
+"\n",
+"def load_fraction(u, shape):\n",
+"    if shape == \"ellipse\":\n",
+"        return 2 / math.pi * (math.acos(u) - u * math.sqrt(1 - u*u))\n",
+"    return 1 - u\n",
+"\n",
+"\n",
+"def build(config, nx, ns):\n",
+"    \"\"\"S4R mesh with shared nodes at the flange-to-web junctions.\"\"\"\n",
+"    p = config[\"parameters\"]\n",
+"    if nx < 4 or ns < 2:\n",
+"        raise ValueError(\"Use nx ≥ 4 and ns ≥ 2.\")\n",
+"    if config[\"schema\"] != \"sparno-lonzeronas-fe-v1\":\n",
+"        raise ValueError(\"Use the FE JSON exported by the demonstrator.\")\n",
+"    b, h, length = p[\"b\"], p[\"h\"], p[\"L\"]\n",
+"    contour = [(b*(1-i/ns), h/2) for i in range(ns)]\n",
+"    contour += [(0, h*(.5-i/ns)) for i in range(ns)]\n",
+"    contour += [(b*i/ns, -h/2) for i in range(ns+1)]\n",
+"    width = len(contour)\n",
+"    dx = length/nx\n",
+"\n",
+"    def node(i, j):\n",
+"        return i*width+j+1\n",
+"\n",
+"    lines = [\"*Heading\", \"C section composite spar, N mm MPa\", \"*Node\"]\n",
+"    for i in range(nx+1):\n",
+"        for j, (y, z) in enumerate(contour):\n",
+"            lines.append(f\"{node(i,j)}, {i*dx:.12g}, {y:.12g}, {z:.12g}\")\n",
+"\n",
+"    for k, (part, material_axis) in enumerate(\n",
+"        [(\"VIRSUS\", (0, -1, 0)), (\"SIENELE\", (0, 0, -1)), (\"APACIA\", (0, 1, 0))]\n",
+"    ):\n",
+"        lines.append(f\"*Element, type=S4R, elset={part}\")\n",
+"        for i in range(nx):\n",
+"            for j in range(k*ns,(k+1)*ns):\n",
+"                label = i*(width-1)+j+1\n",
+"                lines.append(f\"{label}, {node(i,j)}, {node(i+1,j)}, \"\n",
+"                             f\"{node(i+1,j+1)}, {node(i,j+1)}\")\n",
+"        lines += [f\"*Orientation, name=ORI_{part}\",\n",
+"                  f\"1., 0., 0., {material_axis[0]}, {material_axis[1]}, {material_axis[2]}\",\n",
+"                  \"3, 0.\",\n",
+"                  f\"*Shell Section, elset={part}, composite, orientation=ORI_{part}\"]\n",
+"        angles = config[\"web\"] if k == 1 else config[\"flange\"]\n",
+"        for angle in angles:\n",
+"            lines.append(f\"{p['ply']}, 3, UD, {angle}\")\n",
+"\n",
+"    # CLT uses E1,E2,nu12,G12. For the shell, G13 and G23 are also required.\n",
+"    # The supplied values are teaching assumptions unless measured separately.\n",
+"    lines += [\"*Material, name=UD\", \"*Elastic, type=LAMINA\",\n",
+"              f\"{p['E1']}, {p['E2']}, {p['nu']}, {p['G']}, {p['G']}, {p['G']}\",\n",
+"              \"*Nset, nset=SAKNIS, generate\", f\"1, {width}, 1\",\n",
+"              \"*Boundary\", \"SAKNIS, 1, 6\",\n",
+"              \"*Step, name=Apkrova, nlgeom=NO\", \"*Static\", \"1., 1.\",\n",
+"              \"*Cload\"]\n",
+"\n",
+"    y_lift = p[\"offset\"] + config[\"shearCenter\"] if p[\"reference\"] == \"center\" else p[\"offset\"]\n",
+"    for i in range(nx+1):\n",
+"        left = max(0, (i-.5)/nx)\n",
+"        right = min(1, (i+.5)/nx)\n",
+"        fraction = load_fraction(left, p[\"shape\"]) - load_fraction(right, p[\"shape\"])\n",
+"        lift = p[\"lift\"]*p[\"factor\"]*fraction\n",
+"        torque_about_web = y_lift*lift + 1000*p[\"moment\"]*p[\"factor\"]*fraction\n",
+"        top, bottom = node(i, ns), node(i, 2*ns)\n",
+"        lines += [f\"{top}, 3, {lift/2:.12g}\", f\"{bottom}, 3, {lift/2:.12g}\",\n",
+"                  f\"{top}, 2, {-torque_about_web/h:.12g}\",\n",
+"                  f\"{bottom}, 2, {torque_about_web/h:.12g}\"]\n",
+"\n",
+"    lines += [\"*Output, field\", \"*Node Output\", \"U, RF\",\n",
+"              \"*Element Output, ALLSECTIONPTS, DIRECTIONS=YES\", \"S\",\n",
+"              \"*End Step\"]\n",
+"    return \"\\n\".join(lines)+\"\\n\"\n",
+"\n",
+"\n",
+"def section_stresses(odb_path, x, ply):\n",
+"    \"\"\"Uninterpolated stresses in the local ply directions 1–2.\"\"\"\n",
+"    from odbAccess import openOdb\n",
+"\n",
+"    odb = openOdb(path=str(odb_path), readOnly=True)\n",
+"    try:\n",
+"        instance, = odb.rootAssembly.instances.values()\n",
+"        coords = {n.label: n.coordinates for n in instance.nodes}\n",
+"        centers = {}\n",
+"        for element in instance.elements:\n",
+"            points = [coords[i] for i in element.connectivity]\n",
+"            centers[element.label] = tuple(sum(p[j] for p in points)/4 for j in range(3))\n",
+"        nearest = min({point[0] for point in centers.values()}, key=lambda v: (abs(v-x), v))\n",
+"        frame = odb.steps[\"Apkrova\"].frames[-1]\n",
+"        stress = frame.fieldOutputs[\"S\"]\n",
+"        components = [stress.componentLabels.index(k) for k in (\"S11\", \"S22\", \"S12\")]\n",
+"        result = []\n",
+"        for value in stress.values:\n",
+"            cx, cy, cz = centers[value.elementLabel]\n",
+"            if abs(cx-nearest) > 1e-7:\n",
+"                continue\n",
+"            section = value.sectionPoint\n",
+"            if section is None or (section.number-1)//3+1 != ply:\n",
+"                continue\n",
+"            result.append((value.elementLabel,cx,cy,cz,ply,section.number,\n",
+"                           *[float(value.data[k]) for k in components]))\n",
+"        if not result:\n",
+"            raise ValueError(\"No stress output for this ply at the selected section.\")\n",
+"        return sorted(result), nearest\n",
+"    finally:\n",
+"        odb.close()\n",
+"\n",
+"\n",
+"def plot_svg(rows, x, ply):\n",
+"    \"\"\"Three section stress maps. Colour shows the sign and magnitude in MPa.\"\"\"\n",
+"    bound_y = max(abs(row[2]) for row in rows)\n",
+"    bound_z = max(abs(row[3]) for row in rows)\n",
+"    scale = 120/max(bound_z,bound_y,1)\n",
+"    pieces = ['<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"870\" height=\"345\" '\n",
+"              'viewBox=\"0 0 870 345\"><rect width=\"870\" height=\"345\" fill=\"white\"/>',\n",
+"              f'<text x=\"18\" y=\"25\" font-size=\"17\">x = {x:.2f} mm · ply {ply} '\n",
+"              '· mid-ply integration point</text>']\n",
+"    mid = [r for r in rows if (r[5]-1)%3 == 1]\n",
+"    for i, name in enumerate((\"σ₁\", \"σ₂\", \"τ₁₂\")):\n",
+"        component = 6+i\n",
+"        limit = max((abs(r[component]) for r in mid), default=0)\n",
+"        x0 = 75+290*i\n",
+"        pieces.append(f'<text x=\"{x0-55}\" y=\"53\" font-size=\"15\">{name}, MPa</text>')\n",
+"        for r in mid:\n",
+"            v = r[component]\n",
+"            k = min(1,abs(v)/(limit or 1))\n",
+"            shade = round(245-175*k)\n",
+"            color = f\"rgb({shade},{shade},220)\" if v>=0 else f\"rgb(220,{shade},{shade})\"\n",
+"            y, z = x0+r[2]*scale, 185-r[3]*scale\n",
+"            pieces.append(f'<circle cx=\"{y:.2f}\" cy=\"{z:.2f}\" r=\"4.2\" fill=\"{color}\">'\n",
+"                          f'<title>{name} = {v:.3f} MPa</title></circle>')\n",
+"        pieces.append(f'<text x=\"{x0-55}\" y=\"333\" font-size=\"13\">'\n",
+"                      f'Red −{limit:.2f} · blue +{limit:.2f}</text>')\n",
+"    return \"\\n\".join(pieces+[\"</svg>\"])\n",
+"\n",
+"\n",
+"def main():\n",
+"    parser = argparse.ArgumentParser(description=__doc__)\n",
+"    sub = parser.add_subparsers(dest=\"command\", required=True)\n",
+"    model = sub.add_parser(\"model\")\n",
+"    model.add_argument(\"json\", type=Path)\n",
+"    model.add_argument(\"--nx\", type=int, default=72)\n",
+"    model.add_argument(\"--ns\", type=int, default=12)\n",
+"    odb = sub.add_parser(\"stresses\")\n",
+"    odb.add_argument(\"odb\", type=Path)\n",
+"    odb.add_argument(\"--x\", type=float, required=True)\n",
+"    odb.add_argument(\"--ply\", type=int, default=1)\n",
+"    args = parser.parse_args()\n",
+"    if args.command == \"model\":\n",
+"        config = json.loads(args.json.read_text(encoding=\"utf-8-sig\"))\n",
+"        Path(\"wing_spar.inp\").write_text(build(config,args.nx,args.ns), encoding=\"utf-8\")\n",
+"    else:\n",
+"        if not math.isfinite(args.x) or args.ply < 1:\n",
+"            parser.error(\"Check the section coordinate and ply number.\")\n",
+"        rows, x = section_stresses(args.odb,args.x,args.ply)\n",
+"        with Path(\"wing_spar_section_stresses.csv\").open(\"w\",newline=\"\",encoding=\"utf-8-sig\") as handle:\n",
+"            writer = csv.writer(handle)\n",
+"            writer.writerow([\"element\",\"x_mm\",\"y_mm\",\"z_mm\",\"ply\",\"integration_point\",\n",
+"                             \"sigma1_MPa\",\"sigma2_MPa\",\"tau12_MPa\"])\n",
+"            writer.writerows(rows)\n",
+"        Path(\"wing_spar_section_stresses.svg\").write_text(plot_svg(rows,x,args.ply),encoding=\"utf-8\")\n",
+"\n",
+"\n",
+"if __name__ == \"__main__\":\n",
+"    main()\n"
+].join('');
+
+function drawSpar(p, sc) {
+  const a=Number($('yaw').value)*rad, tilt=Number($('tilt').value)*rad;
+  const x=Number($('cut').value)*p.L/100, e=p.reference==='center'?p.offset:p.offset-sc;
+  const contour=[[p.b,p.h/2],[0,p.h/2],[0,-p.h/2],[p.b,-p.h/2]];
+  const cam=([xx,y,z])=>{
+    const X=(xx/p.L-.5)*480, Y=y/Math.max(p.h,p.b)*116,
+      Z=z/Math.max(p.h,p.b)*116;
+    return [370+X*Math.cos(a)-Y*Math.sin(a),
+      215+(X*Math.sin(a)+Y*Math.cos(a))*Math.sin(tilt)-Z*Math.cos(tilt)];
+  };
+  const point=v=>cam(v).map(n=>n.toFixed(1)).join(',');
+  const line=(v,w,color,style='')=>'<line x1="'+cam(v)[0]+'" y1="'+cam(v)[1]+'" x2="'+
+    cam(w)[0]+'" y2="'+cam(w)[1]+'" stroke="'+color+'" stroke-width="2" '+style+'/>';
+  const surface=(s,t,color)=>contour.slice(0,-1).map((j,i)=>
+    '<polygon points="'+[[s,...j],[t,...j],[t,...contour[i+1]],[s,...contour[i+1]]].map(point).join(' ')+
+    '" fill="'+color+'" fill-opacity=".68" stroke="#3e677b" stroke-width="1"/>').join('');
+  const yLoad=sc+e, visY=Math.max(-2*Math.max(p.b,p.h),Math.min(2*Math.max(p.b,p.h),yLoad));
+  const loadArrows=seq(13).map(i=>{
+    const u=(i+.5)/13;
+    if(p.lift===0) return '';
+    const y=visY, xx=u*p.L, dir=Math.sign(p.lift), anchor=dir*p.h*.67;
+    const h=p.h*(.28+.44*(p.shape==='ellipse'?Math.sqrt(1-u*u):1));
+    return line([xx,y,anchor-dir*h],[xx,y,anchor],xx>=x?'#206e56':'#9aaab4','marker-end="url(#'+(xx>=x?'loadOn':'loadOff')+')"');
+  }).join('');
+  const xi=x+.62*(p.L-x);
+  const slice=at=>'<polyline points="'+contour.map(yz=>point([at,...yz])).join(' ')+'" fill="none" stroke="#973a12" stroke-width="3"/>';
+  const selected=selectedContourPoint(p);
+  const marker=contourMarker(...cam([x,selected.y,selected.z]));
+  const label=(v,t,dx=6,dy=-7)=>{const [x,y]=cam(v);return '<text x="'+(x+dx)+'" y="'+(y+dy)+'">'+t+'</text>';};
+  $('spar3d').innerHTML='<defs><marker id="loadOn" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#206e56"/></marker><marker id="loadOff" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#9aaab4"/></marker></defs>'+
+    surface(0,x,'#bdcbd3')+surface(x,p.L,'#83c2a9')+slice(x)+loadArrows+
+    line([x,sc,-p.h*.84],[xi,sc,-p.h*.84],'#973a12','stroke-dasharray="5 4"')+
+    line([xi,sc,0],[xi,visY,0],'#973a12','stroke-dasharray="5 4"')+
+    label([0,0,-p.h*.5],'Root',-35,29)+label([p.L,0,-p.h*.5],'Tip L',5,29)+
+    label([x,0,p.h*.5],'Section x',-18,-15)+
+    (x<p.L?label([(x+xi)/2,sc,-p.h*.84],'ξ − x',-10,20)+label([xi,0,p.h*.5],'Strip ξ',5,-4):'')+marker;
+  const r=resultants(x,p,sc);
+  $('cutValues').textContent='x = '+fmt(x,0)+' mm · V = '+fmt(r.V,1)+' N · M = '+fmt(r.M/1000,2)+
+    ' N·m · T = '+fmt(r.T/1000,2)+' N·m · e = '+fmt(e,2)+' mm';
+}
+let displayedCase;
+for(const id of ['yaw','tilt','cut']) $(id).addEventListener('input',()=>{
+  if(displayedCase) drawSpar(displayedCase.p,displayedCase.sc);
+  if(id==='cut') drawSection();
+});
+
+function contourDistance(p,j,u){
+  return [0,p.b+p.h,p.b][j]+[p.b,p.b,p.h][j]*u;
+}
+
+function contourPoint(p,j,u){
+  return {
+    j,u,
+    distance:contourDistance(p,j,u),
+    y:[p.b*(1-u),p.b*u,0][j],
+    z:[p.h/2,-p.h/2,p.h*(.5-u)][j]
+  };
+}
+
+function selectedContourPoint(p){
+  const distance=Number($('contourPosition').value)*(2*p.b+p.h)/1000;
+  if(distance<p.b) return contourPoint(p,0,distance/p.b);
+  if(distance<p.b+p.h) return contourPoint(p,2,(distance-p.b)/p.h);
+  return contourPoint(p,1,Math.min(1,(distance-p.b-p.h)/p.b));
+}
+
+function contourMarker(x,y){
+  return '<circle cx="'+x+'" cy="'+y+'" r="6" fill="#ffca55" stroke="#252f38" stroke-width="2" pointer-events="none"/>';
+}
+
+function drawContour(p,selected,x){
+  const input=$('contourPosition'), total=2*p.b+p.h;
+  const position='s = '+fmt(selected.distance,1)+' / '+fmt(total,1)+' mm';
+  input.disabled=false;
+  input.setAttribute('aria-valuetext',position+' · '+names[selected.j]);
+  $('contourValues').textContent='x = '+fmt(x,1)+' mm · '+position+' · '+names[selected.j]+
+    ' · u = '+fmt(selected.u,3)+' · y = '+fmt(selected.y,1)+' mm · z = '+fmt(selected.z,1)+' mm';
+
+  const scale=Math.min(107/p.b,126/p.h), left=81, right=left+p.b*scale;
+  const top=105-p.h*scale/2, bottom=105+p.h*scale/2;
+  const stroke=['#176c8b','#176c8b','#427664'];
+  const path=(d,c)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="6" fill="none"/>';
+  const label=(x,y,t,align='start')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'">'+t+'</text>';
+  $('contourShape').innerHTML='<defs><marker id="contourArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#243f52"/></marker></defs>'+
+    path('M'+right+','+top+'H'+left,stroke[0])+path('M'+left+','+top+'V'+bottom,stroke[2])+
+    path('M'+left+','+bottom+'H'+right,stroke[1])+
+    '<g fill="none" stroke="#243f52" stroke-width="1.5" marker-end="url(#contourArrow)">'+
+    '<path d="M'+right+','+(top-11)+'H'+left+'"/><path d="M'+(left-12)+','+top+'V'+bottom+
+    '"/><path d="M'+left+','+(bottom+11)+'H'+right+'"/></g>'+
+    label(right+10,top+5,'s = 0')+label(right+10,bottom+5,'s = 2b + h')+
+    label(left-20,110,'+s','end')+
+    '<path d="M241 191h32 M241 191v-30" stroke="#42677e" fill="none"/>'+
+    label(278,195,'+y')+label(245,158,'+z')+
+    contourMarker(left+selected.y*scale,105-selected.z*scale);
+
+  const limits=[0,p.b,p.b+p.h,total], axisX=d=>35+d*310/total;
+  $('contourAxis').innerHTML=limits.slice(0,-1).map((d,i)=>path('M'+axisX(d)+',72H'+axisX(limits[i+1]),stroke[[0,2,1][i]])).join('')+
+    limits.map((d,i)=>{
+      const tx=axisX(d), ly=i%2?108:37;
+      return '<path d="M'+tx+',63v18" stroke="#243f52"/>'+
+        label(tx,ly,fmt(d,1),i===0?'start':i===3?'end':'middle');
+    }).join('')+label(345,140,'+s, mm','end')+contourMarker(axisX(selected.distance),72);
+}
+
+function drawSection(){
+  const {p,s,sc}=displayedCase??{};
+  const svg=$('sectionStress');
+  if(!p) return;
+  const x=Number($('cut').value)*p.L/100, selected=selectedContourPoint(p);
+  drawContour(p,selected,x);
+  if(!s){
+    svg.innerHTML='';$('signedStress').innerHTML='';$('contourStress').textContent='';
+    return;
+  }
+  const cases=resultants(x,p,sc), number=$('viewPly').valueAsNumber;
+  const lam=s.c[selected.j], selectedPly=lam.plies[number-1];
+  if(selectedPly){
+    const values=plyStress(lam,selectedPly,(selectedPly.z0+selectedPly.z1)/2,membrane(selected.j,selected.u,cases,s,p));
+    $('contourStress').textContent=number+' ply ('+selectedPly.angle+'°), at mid-thickness · '+
+      ['σ₁','σ₂','τ₁₂'].map((name,i)=>name+' = '+fmt(values[i],2)+' MPa').join(' · ');
+  }else{
+    $('contourStress').textContent='The selected ply is absent from this component.';
+  }
+  const unit=70/Math.max(p.h/2,p.b);
+  const pt=({y,z})=>[unit*y,125-unit*z];
+  const rows=[0,2,1].flatMap(j=>{
+    const ply=s.c[j].plies[number-1];
+    return seq(20).map(i=>{
+      const u=(i+.5)/20;
+      return {a:pt(contourPoint(p,j,i/20)),b:pt(contourPoint(p,j,(i+1)/20)),
+        distance:contourDistance(p,j,u),v:ply?plyStress(s.c[j],ply,(ply.z0+ply.z1)/2,membrane(j,u,cases,s,p)):null};
+    });
+  });
+  const midRows=names.map((name,j)=>{
+    const lam=s.c[j], ply=lam.plies[number-1];
+    if(!ply) return [name,'–','–','–','–','–'];
+    const [v1,v2,v12]=plyStress(lam,ply,(ply.z0+ply.z1)/2,membrane(j,.5,cases,s,p));
+    const vx=ply.c2*v1+ply.s2*v2-2*ply.cs*v12;
+    const signed=v=>(v>0?'+':'')+fmt(v,2);
+    return [name,ply.angle+'°',signed(vx),signed(v1),signed(v2),signed(v12)];
+  });
+  $('signedStress').innerHTML=table(['Component','Angle','σₓ, MPa','σ₁, MPa','σ₂, MPa','τ₁₂, MPa'],midRows);
+  svg.innerHTML=['σ₁','σ₂','τ₁₂'].map((name,k)=>{
+    const limit=Math.max(0,...rows.map(row=>Math.abs(row.v?.[k]??0))), x0=60+250*k;
+    const paths=rows.map(({a,b,v,distance})=>{
+      const z=v?.[k], c=Math.round(238-182*Math.min(1,Math.abs(z??0)/(limit||1)));
+      const rgb=z===undefined?'#b7c8d2':z>=0?'rgb('+c+','+c+',210)':'rgb(205,'+c+','+c+')';
+      return '<path d="M'+(x0+a[0])+','+a[1]+'L'+(x0+b[0])+','+b[1]+'" stroke="'+rgb+'" stroke-width="7"><title>'+
+        's ≈ '+fmt(distance,1)+' mm · '+(v?name+' = '+fmt(z,3)+' MPa':'Ply absent')+'</title></path>';
+    }).join('');
+    const [sx,sy]=pt(selected);
+    return '<text x="'+x0+'" y="26">'+name+' (MPa)</text>'+paths+contourMarker(x0+sx,sy)+
+      '<line x1="'+(x0+21)+'" x2="'+(x0+54)+'" y1="193" y2="193" stroke="#42677e"/>'+
+      '<line x1="'+(x0+21)+'" x2="'+(x0+21)+'" y1="193" y2="160" stroke="#42677e"/>'+
+      '<text x="'+(x0+57)+'" y="197">+y</text><text x="'+(x0+22)+'" y="156">+z</text>'+
+      '<text x="'+x0+'" y="225" style="fill:#9c2525">−'+fmt(limit,2)+'</text>'+
+      '<text x="'+(x0+75)+'" y="225" style="fill:#33339b">+'+fmt(limit,2)+'</text>';
+  }).join('');
+}
+$('viewPly').addEventListener('input',drawSection);
+$('contourPosition').addEventListener('input',()=>{
+  if(displayedCase) drawSpar(displayedCase.p,displayedCase.sc);
+  drawSection();
+});
+
+function downloadFile(filename,data,mime){
+  const url=URL.createObjectURL(new Blob([data],{type:mime}));
+  const a=document.createElement('a');
+  a.href=url;a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('exportFE').onclick=()=>{
+  if(displayedCase?.fe) downloadFile('wing_spar_fe.json',JSON.stringify(displayedCase.fe,null,2),'application/json');
+};
+$('downloadFE').onclick=()=>downloadFile('wing_spar_fe.py',feCode,'text/x-python;charset=utf-8');
+
+const solidworks=(()=>{
+const $=id=>document.getElementById('sw-'+id);
+const fmt=(x,n=2)=>Number(x).toLocaleString('en-GB',{minimumFractionDigits:n,maximumFractionDigits:n});
+const span=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+let model, current;
+function validate(c){
+  const p=c?.parameters;
+  if(c?.schema!=='sparno-lonzeronas-fe-v1'||!p) throw Error('Select wing_spar_fe.json from the spar demonstrator.');
+  if(!['L','b','h','E1','E2','G','ply','rho','factor'].every(k=>Number.isFinite(p[k])&&p[k]>0)||
+    !['nu','lift','moment','offset'].every(k=>Number.isFinite(p[k]))||!Number.isFinite(c.shearCenter)||
+    !['ellipse','uniform'].includes(p.shape)||!['center','web'].includes(p.reference)||
+    ![c.flange,c.web].every(a=>Array.isArray(a)&&a.length>0&&a.length<=100&&a.every(Number.isFinite))) throw Error('The JSON lacks valid geometry, material, load or layup data.');
+  return c;
+}
+function loads(c,n){
+  const {parameters:p,shearCenter}=c;
+  const F=p.lift*p.factor;
+  const y=p.reference==='center'?shearCenter+p.offset:p.offset;
+  const M=(y*F+1000*p.moment*p.factor);
+  const fraction=u=>p.shape==='ellipse'?2*(Math.acos(u)-u*Math.sqrt(1-u*u))/Math.PI:1-u;
+  const first=u=>p.shape==='ellipse'?4*(1-u*u)**1.5/(3*Math.PI):(1-u*u)/2;
+  const rows=span(n,i=>{
+    const a=i/n,b=(i+1)/n,f=fraction(a)-fraction(b);
+    return {i:i+1,a:a*p.L,b:b*p.L,centroid:p.L*(first(a)-first(b))/f,F:F*f,T:M*f,top:-M*f/p.h};
+  });
+  return {F,T:M, shearTorque:M-shearCenter*F, bending:p.L*F*first(0), appliedBending:rows.reduce((v,r)=>v+r.F*(r.a+r.b)/2,0), y,rows};
+}
+function csv(name,head,rows){
+  const cell=v=>typeof v==='number'?String(Number(v.toPrecision(10))):String(v);
+  downloadFile(name,'\uFEFF'+[head,...rows].map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+}
+function number(v){return (Number(v.toPrecision(13))).toString().replace(/^(-?\d+)$/,'$1.').replace(/e/g,'E');}
+function step(p,n){
+  const out=[],add=s=>{out.push(s);return '#'+out.length;};
+  const point=v=>add("CARTESIAN_POINT('',("+v.map(number).join(',')+"))");
+  const dir=v=>add("DIRECTION('',("+v.map(number).join(',')+"))");
+  const axis=(a,z,x)=>add("AXIS2_PLACEMENT_3D('',"+[a,z,x].join(',')+")");
+  const app=add("APPLICATION_CONTEXT('core data for automotive mechanical design processes')");
+  add("APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,"+app+")");
+  const ctx=add("PRODUCT_CONTEXT('',"+app+",'mechanical')");
+  const prod=add("PRODUCT('C_SPAR','C_SPAR','',("+ctx+"))");
+  const form=add("PRODUCT_DEFINITION_FORMATION('','',"+prod+")");
+  const defctx=add("PRODUCT_DEFINITION_CONTEXT('part definition',"+app+",'design')");
+  const def=add("PRODUCT_DEFINITION('design','',"+form+","+defctx+")");
+  const shape=add("PRODUCT_DEFINITION_SHAPE('','',"+def+")");
+  const mm=add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))");
+  const rad=add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))");
+  const sr=add("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())");
+  const tol=add("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-6),"+mm+",'distance_accuracy_value','')");
+  const g=add("(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(("+tol+")) GLOBAL_UNIT_ASSIGNED_CONTEXT(("+[mm,rad,sr].join(',')+")) REPRESENTATION_CONTEXT('','3D'))");
+  const x=dir([1,0,0]), global=axis(point([0,0,0]),dir([0,0,1]),x);
+  const yz=[[p.b,p.h/2],[0,p.h/2],[0,-p.h/2],[p.b,-p.h/2]];
+  const pts=span(n+1,i=>yz.map(([y,z])=>{
+    const xyz=[i*p.L/n,y,z],r=point(xyz);
+    return {xyz,r,v:add("VERTEX_POINT('',"+r+")")};
+  }));
+  function edge(a,b){
+    const vector=add("VECTOR('',"+dir(b.xyz.map((v,k)=>v-a.xyz[k]))+",1.)");
+    const line=add("LINE('',"+a.r+","+vector+")");
+    return add("EDGE_CURVE('',"+a.v+","+b.v+","+line+",.T.)");
+  }
+  const axial=span(n,i=>span(4,j=>edge(pts[i][j],pts[i+1][j])));
+  const cross=span(n+1,i=>span(3,j=>edge(pts[i][j],pts[i][j+1])));
+  const faces=[];
+  for(let j=0;j<3;j++){
+    const normal=dir([0,yz[j][1]-yz[j+1][1],yz[j+1][0]-yz[j][0]]);
+    const plane=add("PLANE('',"+axis(pts[0][j].r,normal,x)+")");
+    for(let i=0;i<n;i++){
+      const oriented=(e,s)=>add("ORIENTED_EDGE('',*,*,"+e+","+(s?".T.":".F.")+")");
+      const edges=[oriented(axial[i][j],true),oriented(cross[i+1][j],true),
+        oriented(axial[i][j+1],false),oriented(cross[i][j],false)];
+      const loop=add("EDGE_LOOP('',("+edges.join(',')+"))");
+      const bound=add("FACE_OUTER_BOUND('',"+loop+",.T.)");
+      faces.push(add("ADVANCED_FACE('',("+bound+"),"+plane+",.T.)"));
+    }
+  }
+  const shell=add("OPEN_SHELL('',("+faces.join(',')+"))");
+  const surf=add("SHELL_BASED_SURFACE_MODEL('C_SPAR',("+shell+"))");
+  const rep=add("MANIFOLD_SURFACE_SHAPE_REPRESENTATION('',("+global+","+surf+"),"+g+")");
+  const modelRep=add("SHAPE_REPRESENTATION('C_SPAR',("+global+"),"+g+")");
+  add("SHAPE_REPRESENTATION_RELATIONSHIP('','',"+modelRep+","+rep+")");
+  add("SHAPE_DEFINITION_REPRESENTATION("+shape+","+modelRep+")");
+  return "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('C section spar midsurfaces'),'2;1');\n"+
+   "FILE_NAME('wing_spar_solidworks.step','2026-12-01T00:00:00',(''),(''),'','', '');\n"+
+   "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n"+
+   out.map((s,i)=>"#"+(i+1)+"="+s+";").join('\n')+"\nENDSEC;\nEND-ISO-10303-21;\n";
+}
+function diagram(p,n){
+ const x0=80,x1=654,unit=100/Math.max(p.b,p.h),zTop=112-p.h*unit/2,zBottom=112+p.h*unit/2;
+ const joints=span(n+1,i=>{const x=x0+(x1-x0)*i/n;return '<path d="M'+x+' 80v65" stroke="#90a5b8"/>';}).join('');
+ return '<svg viewBox="0 0 760 215" role="img" aria-label="Channel section and subdivision of the loaded edges along X">'+
+ '<text x="20" y="25">Y–Z section</text><path d="M'+(30+p.b*unit)+' '+zTop+'H30V'+zBottom+'H'+(30+p.b*unit)+'" fill="none" stroke="#186c78" stroke-width="4"/>'+
+ '<text x="140" y="25">Side view · load segments</text>'+
+ '<g transform="translate(60 0)">'+joints+'<path d="M80 80H654V145H80Z" fill="none" stroke="#186c78" stroke-width="3"/>'+
+ '<text x="75" y="177">X = 0</text><text x="544" y="177">X = '+fmt(p.L,0)+' mm</text></g></svg>';
+}
+function render(){
+  if(!model)return;
+  const p=model.parameters,n=Number($('segments').value);
+  current=loads(model,n);
+  $('geometry').innerHTML=table(['Quantity','Value'],[
+    ['Semi-span L',fmt(p.L)+' mm'],['Flange width',fmt(p.b)+' mm'],['Web height',fmt(p.h)+' mm'],
+    ['Shear centre relative to the web at Y = 0',fmt(model.shearCenter)+' mm'],['Y coordinate of the lift line',fmt(current.y)+' mm']]);
+  $('diagram').innerHTML=diagram(p,n);
+  $('material').innerHTML=table(['Property','Value','Note'],[
+    ['E₁',fmt(p.E1)+' MPa','From JSON'],['E₂, E₃',fmt(p.E2)+' MPa','E₂ from JSON. E₃ = E₂ is a teaching assumption.'],
+    ['ν₁₂, ν₁₃',fmt(p.nu,6),'ν₁₂ from JSON. ν₁₃ = ν₁₂ is a teaching assumption.'],['ν₂₃','0.30','Teaching assumption'],
+    ['G₁₂, G₁₃, G₂₃',fmt(p.G)+' MPa','G₁₂ from JSON. Both transverse moduli are set to G₁₂ as in the Abaqus example.'],
+    ['Density',fmt(p.rho,0)+' kg/m³','From JSON'],['Ply thickness',fmt(p.ply,3)+' mm','From JSON'],
+    ...( ['Xt','Xc','Yt','Yc','S'].every(k=>Number.isFinite(p[k]))?[
+      ['Xₜ / X꜀',fmt(p.Xt)+' / '+fmt(p.Xc)+' MPa','Longitudinal strengths'],
+      ['Yₜ / Y꜀',fmt(p.Yt)+' / '+fmt(p.Yc)+' MPa','Transverse strengths'],
+      ['S₁₂',fmt(p.S)+' MPa','Shear strength']]:[])]);
+  const angles=[[model.flange,'Both flanges'],[model.web,'Web']];
+  $('stacks').innerHTML=angles.map(([a,name])=>'<p><strong>'+name+' · '+a.length+' plies · '+fmt(a.length*p.ply)+' mm</strong></p><p class="sequence">'+a.map(deg=>fmt(deg,0)+'°').join(' / ')+'</p>').join('');
+  $('calibration').innerHTML=table(['Overall load quantity','Value'],[
+    ['Vertical force, Z',fmt(current.F)+' N'],
+    ['Root bending moment, signed',fmt(current.bending/1000)+' N·m'],
+    ['Root bending moment using uniform loads within segments',fmt(current.appliedBending/1000)+' N·m'],
+    ['Torque about the X axis at the web',fmt(current.T/1000)+' N·m'],
+    ['Torque about the shear centre',fmt(current.shearTorque/1000)+' N·m'],
+    ['Load distribution',p.shape==='ellipse'?'Elliptical':'Uniform']]);
+  $('loads').innerHTML=table(['No.','X start / end, mm','Z force per edge, N','Upper Y force, N','Lower Y force, N'],
+    current.rows.map(r=>[r.i,fmt(r.a)+' / '+fmt(r.b),fmt(r.F/2,4),fmt(r.top,4),fmt(-r.top,4)]));
+}
+
+const outputs=['igesFile','dxfFile','geometryFile','forcesFile','stackFile'];
+function update(fe,pending=false){
+  model=fe;
+  for(const id of outputs) $(id).disabled=pending||!model;
+  $('state').textContent=pending?'Calculating the spar.':model?'Data for the last calculated spar are ready.':'First calculate a spar design that meets the requirements.';
+  if(model)render();
+  else if(!pending){
+    for(const id of ['geometry','diagram','material','stacks','calibration','loads']) $(id).innerHTML='';
+  }
+}
+$('segments').addEventListener('change',render);
+function contourDxf(p){
+  const yz=[[p.b,p.h/2],[0,p.h/2],[0,-p.h/2],[p.b,-p.h/2]];
+  const fmtDxf=x=>x.toFixed(10).replace(/\.?0+$/,'');
+  const pairs=[0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1015',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES'];
+  for(let i=0;i<3;i++){
+    const [y0,z0]=yz[i], [y1,z1]=yz[i+1];
+    pairs.push(0,'LINE',100,'AcDbEntity',8,'0',100,'AcDbLine',10,fmtDxf(y0)||'0',20,fmtDxf(z0)||'0',30,0,11,fmtDxf(y1)||'0',21,fmtDxf(z1)||'0',31,0);
+  }
+  return pairs.concat(0,'ENDSEC',0,'EOF','').join('\r\n');
+}
+
+function surfacesIges(p,n){
+  const sections={S:[],G:[],D:[],P:[],T:[]};
+  const fixed=(v,w)=>String(v).padStart(w,' ');
+  const record=(key,data)=>sections[key].push(data.padEnd(72,' ')+key+fixed(sections[key].length+1,7));
+  const split=(value,width)=>value.match(new RegExp('.{1,'+width+'}','g'))??[];
+  const token=s=>s.length+'H'+s;
+  record('S','C section spar surface geometry, millimetres');
+  const global=['1H,','1H;',...['C_SPAR','wing_spar_solidworks.igs','SPAR','IGES 5.3'].map(token),
+    32,38,7,308,15,token('C_SPAR'),'1.0',2,token('MM'),1,'1.0',
+    token('20261201.000000'),'0.000001',Math.max(p.L,p.h,p.b),token('Author'),token('Organization'),11,0,
+    token('20261201.000000')].join(',')+';';
+  for(const part of split(global,72))record('G',part);
+  const corners=[[p.b,p.h/2],[0,p.h/2],[0,-p.h/2],[p.b,-p.h/2]];
+  const real=v=>{const s=Number(v.toPrecision(14)).toString().toUpperCase();return /[.E]/.test(s)?s:s+'.0';};
+  for(let j=0;j<3;j++)for(let i=0;i<n;i++){
+    const a=p.L*i/n,b=p.L*(i+1)/n,c=corners[j],d=corners[j+1];
+    const controls=[[a,...c],[b,...c],[a,...d],[b,...d]].flat().map(real);
+    const data=[128,1,1,1,1,0,0,1,0,0,'0.','0.','1.','1.','0.','0.','1.','1.',
+      '1.','1.','1.','1.',...controls,'0.','1.','0.','1.'].join(',')+';';
+    const rows=split(data,64),de=sections.D.length+1,par=sections.P.length+1;
+    const label=['VIRSUS','SIENELE','APACIA'][j];
+    record('D',[128,par,0,0,0,0,0,0].map(v=>fixed(v,8)).join('')+'00000000');
+    record('D',[128,0,0,rows.length,1,0,0].map(v=>fixed(v,8)).join('')+fixed(label,8)+fixed(i+1,8));
+    for(const row of rows)record('P',row.padEnd(64,' ')+fixed(de,8));
+  }
+  record('T',['S','G','D','P'].map(k=>k+fixed(sections[k].length,7)).join(''));
+  return Object.values(sections).flat().join('\r\n')+'\r\n';
+}
+
+$('igesFile').onclick=()=>downloadFile('wing_spar_solidworks.igs',surfacesIges(model.parameters,Number($('segments').value)),'application/iges');
+$('dxfFile').onclick=()=>downloadFile('wing_spar_c_section.dxf',contourDxf(model.parameters),'application/dxf');
+$('geometryFile').onclick=()=>downloadFile('wing_spar_solidworks_ap214.step',step(model.parameters,Number($('segments').value)),'application/step');
+$('forcesFile').onclick=()=>csv('wing_spar_loads.csv',
+ ['Segment','X_start_mm','X_end_mm','X_resultant_mm','Fz_per_edge_N','Fy_upper_N','Fy_lower_N','Mx_Nmm'],
+ current.rows.map(r=>[r.i,r.a,r.b,r.centroid,r.F/2,r.top,-r.top,r.T]));
+$('stackFile').onclick=()=>csv('wing_spar_layup.csv',['Component','Ply','Thickness_mm','Angle_deg'],
+ [['Flanges',model.flange],['Web',model.web]].flatMap(([name,s])=>s.map((angle,i)=>[name,i+1,model.parameters.ply,angle])));
+
+return {update};
+})();
+
+const goToStep=(()=>{
+  const links=[...document.querySelectorAll('.step-nav a')];
+  const ids=links.map(link=>link.hash.slice(1));
+  const sources=$('sources'), controls=$('stepControls');
+  const stepFor=id=>id==='form'?'data':id==='sources'?'method':ids.includes(id)?id:null;
+  function show(id,focus=false){
+    const index=ids.indexOf(id);
+    ids.forEach((key,i)=>{
+      $(key).hidden=key!==id;
+      if(key===id) links[i].setAttribute('aria-current','step');
+      else links[i].removeAttribute('aria-current');
+    });
+    sources.hidden=id!=='method';
+    const previous=links[index-1], next=links[index+1];
+    controls.innerHTML=(previous?'<a href="'+previous.hash+'">← Previous</a>':'')+
+      (next?'<a data-next href="'+next.hash+'">Next · '+next.textContent.replace(/^\d+\. /,'')+' →</a>':'');
+    controls.hidden=false;
+    if(focus){
+      const heading=$(id).querySelector('h2');
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    }
+  }
+  function navigate(id){
+    if(window.location.hash!=='#'+id) history.pushState(null,'','#'+id);
+    show(id,true);
+  }
+  document.querySelector('main').addEventListener('click',event=>{
+    const link=event.target.closest('a[href^="#"]');
+    const id=link&&stepFor(link.hash.slice(1));
+    if(!id||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
+    event.preventDefault();
+    navigate(id);
+  });
+  window.addEventListener('hashchange',()=>show(stepFor(window.location.hash.slice(1))??ids[0],true));
+  show(stepFor(window.location.hash.slice(1))??ids[0]);
+  return navigate;
+})();
+
+setInputs(defaults);
+$('restore').disabled=false;
+$('downloadFE').disabled=false;
+$('previewInfo').hidden=true;
+runCalculation();
+
+</script>
+</html>
+
